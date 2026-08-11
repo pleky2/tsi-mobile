@@ -47,6 +47,8 @@ app.*.map.json
 .yoyo/
 
 # Local tooling, artifacts, and backups
+# Local mirror of https://api-docs.bagisto.com (~4 MB), fetched on demand
+llms-full.txt
 maestro_run_outputs/
 xcodebuild_log.txt
 test_maestro_mcp.sh
@@ -70,3 +72,12 @@ assets/ml/
 # **/GoogleService-Info.plist
 # !android/app/google-services.json
 # !ios/Runner/GoogleService-Info.plist
+
+# FVM Version Cache
+.fvm/
+
+# Generated request/response contract. Bagisto publishes the authoritative
+# schema itself (GraphQL introspection on /api/graphql), so this is a local
+# convenience only — regenerate with:
+#   fvm flutter test test/api_contract_generator_test.dart
+api-contract/

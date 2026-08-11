@@ -1,6 +1,12 @@
 {
   "version": 1,
   "skills": {
+    "bagisto-api-shop": {
+      "source": "bagisto/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/api-platform-development/bagisto-api-shop/SKILL.md",
+      "computedHash": "e60aaf5880aaceab9b9dac6a6867c93fe3344eb9c41f5c6925f2abb6e9d03595"
+    },
     "maestro-mobile-testing": {
       "source": "tovimx/maestro-mobile-testing-skill",
       "sourceType": "github",
