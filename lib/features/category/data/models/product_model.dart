@@ -1430,9 +1430,9 @@ class ProductReview {
   factory ProductReview.fromJson(Map<String, dynamic> json) {
     return ProductReview(
       id: json['id']?.toString() ?? '',
-      rating: (json['rating'] is int)
-          ? (json['rating'] as int).toDouble()
-          : (json['rating'] as double? ?? 0),
+      rating: json['rating'] is num
+          ? (json['rating'] as num).toDouble()
+          : double.tryParse(json['rating']?.toString() ?? '') ?? 0,
       name: json['name'] as String?,
       title: json['title'] as String?,
       comment: json['comment'] as String?,

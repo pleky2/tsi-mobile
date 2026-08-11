@@ -190,7 +190,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         deviceToken: deviceToken,
       );
 
-      final token = loginResult.token ?? loginResult.apiToken ?? '';
+      // `token` only — `apiToken` is a legacy field that is not a Bearer, and
+      // sending it returns `Unauthenticated`. Failing loudly here beats
+      // authenticating with a credential the server will reject.
+      final token = loginResult.token ?? '';
       if (token.isEmpty) {
         emit(const AuthError(message: 'No token received from server'));
         return;
@@ -248,8 +251,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
       debugPrint('✅ Registration successful — ${customer.displayName}');
 
-      // If the API returns a token, auto-login
-      final token = customer.token ?? customer.apiToken ?? '';
+      // If the API returns a token, auto-login. `apiToken` is deliberately not
+      // a fallback — it is a legacy field and not a valid Bearer.
+      final token = customer.token ?? '';
       if (token.isNotEmpty) {
         await AuthStorage.saveToken(token);
         await AuthStorage.saveUserInfo(
