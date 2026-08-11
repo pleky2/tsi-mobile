@@ -41,6 +41,8 @@ dependencies:
   # GraphQL
   graphql_flutter: ^5.2.0-beta.7
   graphql: ^5.2.0-beta.7
+  # AST access, used by the mock layer to resolve operation names
+  gql: ^1.0.1
 
   # State Management
   flutter_bloc: ^9.1.0

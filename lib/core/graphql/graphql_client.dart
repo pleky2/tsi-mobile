@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../currency/currency_cubit.dart';
 import '../constants/api_constants.dart';
 import '../locale/locale_cubit.dart';
+import '../mock/mock_link.dart';
 
 /// Custom HTTP client wrapper with timeout support
 class TimeoutHttpClient extends http.BaseClient {
@@ -156,11 +157,87 @@ void _logApiMessage(String message) {
   debugPrint(message);
 }
 
+/// A cache that stores whole responses verbatim, keyed by request.
+///
+/// `QueryManager` re-reads the cache after every network response to build the
+/// result, so the cache decides what the app actually sees. Normalization is a
+/// poor fit for fixtures: it keys objects by `id`/`_id` (merging unrelated mock
+/// objects that share one), requires a `__typename` matching each fragment's
+/// type condition, and hardcodes `returnPartialData => false` so one missing
+/// selected field blanks out an entire object. Fixtures deliberately carry only
+/// the fields the parsers read, so mock mode skips normalization altogether and
+/// hands back exactly what [MockLink] produced.
+///
+/// `Request` implements value equality over its document and variables, so it
+/// works directly as the key — different variables stay separate entries, which
+/// is what `cacheFirst` and `cacheAndNetwork` expect.
+class _MockPassThroughCache extends GraphQLCache {
+  final Map<Request, Map<String, dynamic>> _responses = {};
+
+  @override
+  void writeQuery(
+    Request request, {
+    required Map<String, dynamic> data,
+    bool? broadcast = true,
+  }) {
+    _responses[request] = data;
+    if (broadcast ?? true) broadcastRequested = true;
+  }
+
+  @override
+  Map<String, dynamic>? readQuery(Request request, {bool optimistic = true}) =>
+      _responses[request];
+}
+
 class GraphQLClientProvider {
   // ─── Constants ────────────────────────────────────────────────────────────
 
   /// All GraphQL clients use this timeout. Change here once — applies everywhere.
   static const _kTimeout = Duration(seconds: 60);
+
+  // ─── Mock mode ────────────────────────────────────────────────────────────
+
+  /// The terminal link for every client: the mock resolver table when
+  /// [useMockData] is set, otherwise the real [HttpLink].
+  ///
+  /// Auth links are still concatenated in front of this, so mock resolvers can
+  /// read the `Authorization` header and distinguish guest from customer.
+  static Link _terminalLink() {
+    if (useMockData) return const MockLink();
+
+    final httpClient = LoggingHttpClient(
+      inner: TimeoutHttpClient(
+        connectTimeout: _kTimeout,
+        receiveTimeout: _kTimeout,
+      ),
+    );
+
+    return HttpLink(
+      bagistoEndpoint,
+      httpClient: httpClient,
+      defaultHeaders: {
+        'Content-Type': 'application/json',
+        'X-STOREFRONT-KEY': storefrontKey,
+      },
+    );
+  }
+
+  /// Mock mode swaps in [_MockPassThroughCache]; see that class for why
+  /// normalization and fixtures don't mix.
+  static GraphQLCache _buildCache({required bool preferHive}) {
+    if (useMockData) return _MockPassThroughCache();
+
+    Store store = InMemoryStore();
+    if (preferHive) {
+      try {
+        store = HiveStore();
+      } catch (_) {
+        store = InMemoryStore();
+      }
+    }
+
+    return GraphQLCache(store: store);
+  }
 
   // ─── Cache ────────────────────────────────────────────────────────────────
 
@@ -191,32 +268,18 @@ class GraphQLClientProvider {
   /// GraphQLClientProvider.buildClient(token: accessToken)
   /// ```
   static GraphQLClient buildClient({String? token}) {
-    final httpClient = LoggingHttpClient(
-      inner: TimeoutHttpClient(
-        connectTimeout: _kTimeout,
-        receiveTimeout: _kTimeout,
-      ),
-    );
-
-    final httpLink = HttpLink(
-      bagistoEndpoint,
-      httpClient: httpClient,
-      defaultHeaders: {
-        'Content-Type': 'application/json',
-        'X-STOREFRONT-KEY': storefrontKey,
-      },
-    );
+    final terminalLink = _terminalLink();
 
     final Link link;
     if (token != null && token.isNotEmpty) {
       final authLink = AuthLink(getToken: () async => 'Bearer $token');
-      link = authLink.concat(httpLink);
+      link = authLink.concat(terminalLink);
     } else {
-      link = httpLink;
+      link = terminalLink;
     }
 
     return GraphQLClient(
-      cache: GraphQLCache(store: InMemoryStore()),
+      cache: _buildCache(preferHive: false),
       link: link,
       queryRequestTimeout: _kTimeout,
       defaultPolicies: DefaultPolicies(
@@ -264,34 +327,11 @@ class GraphQLClientProvider {
 
   /// Unauthenticated client wrapped in [ValueNotifier] for GraphQL widgets.
   static ValueNotifier<GraphQLClient> get client {
-    final httpClient = LoggingHttpClient(
-      inner: TimeoutHttpClient(
-        connectTimeout: _kTimeout,
-        receiveTimeout: _kTimeout,
-      ),
-    );
-
-    final httpLink = HttpLink(
-      bagistoEndpoint,
-      httpClient: httpClient,
-      defaultHeaders: {
-        'Content-Type': 'application/json',
-        'X-STOREFRONT-KEY': storefrontKey,
-      },
-    );
-
-    final link = _createLoggingLink().concat(httpLink);
-
-    Store store;
-    try {
-      store = HiveStore();
-    } catch (_) {
-      store = InMemoryStore();
-    }
+    final link = _createLoggingLink().concat(_terminalLink());
 
     return ValueNotifier(
       GraphQLClient(
-        cache: GraphQLCache(store: store),
+        cache: _buildCache(preferHive: true),
         link: link,
         queryRequestTimeout: _kTimeout,
         defaultPolicies: DefaultPolicies(
@@ -303,37 +343,14 @@ class GraphQLClientProvider {
 
   /// Authenticated client wrapped in [ValueNotifier] for GraphQL widgets.
   static ValueNotifier<GraphQLClient> authenticatedClient(String accessToken) {
-    final httpClient = LoggingHttpClient(
-      inner: TimeoutHttpClient(
-        connectTimeout: _kTimeout,
-        receiveTimeout: _kTimeout,
-      ),
-    );
-
-    final httpLink = HttpLink(
-      bagistoEndpoint,
-      httpClient: httpClient,
-      defaultHeaders: {
-        'Content-Type': 'application/json',
-        'X-STOREFRONT-KEY': storefrontKey,
-      },
-    );
-
     final authLink = AuthLink(getToken: () async => 'Bearer $accessToken');
     final link = authLink.concat(
-      _createLoggingLink(label: 'GraphQL Auth').concat(httpLink),
+      _createLoggingLink(label: 'GraphQL Auth').concat(_terminalLink()),
     );
-
-    Store store;
-    try {
-      store = HiveStore();
-    } catch (_) {
-      store = InMemoryStore();
-    }
 
     return ValueNotifier(
       GraphQLClient(
-        cache: GraphQLCache(store: store),
+        cache: _buildCache(preferHive: true),
         link: link,
         queryRequestTimeout: _kTimeout,
         defaultPolicies: DefaultPolicies(

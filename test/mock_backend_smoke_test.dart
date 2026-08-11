@@ -1,0 +1,218 @@
+import 'dart:io';
+
+import 'package:bagisto_flutter/core/graphql/graphql_client.dart';
+import 'package:bagisto_flutter/core/mock/mock_link.dart';
+import 'package:bagisto_flutter/core/mock/mock_store.dart';
+import 'package:bagisto_flutter/features/account/data/repository/account_repository.dart';
+import 'package:bagisto_flutter/features/auth/data/repository/auth_repository.dart';
+import 'package:bagisto_flutter/features/cart/data/repository/cart_repository.dart';
+import 'package:bagisto_flutter/features/category/data/repository/category_repository.dart';
+import 'package:bagisto_flutter/features/checkout/data/repository/checkout_repository.dart';
+import 'package:bagisto_flutter/features/home/data/repository/home_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Exercises the mock backend through the real client stack (links + cache),
+/// so a regression in either the resolvers or the cache policy is caught here
+/// rather than on a device.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('home carousels come back fully populated', () async {
+    final repository = HomeRepository(client: GraphQLClientProvider.client.value);
+
+    final sections = await repository.fetchThemeCustomizations();
+    expect(sections, isNotEmpty);
+    expect(sections.any((s) => s.type == 'product_carousel'), isTrue);
+
+    final products = await repository.fetchProducts(first: 8);
+    expect(products, isNotEmpty);
+
+    final first = products.first;
+    expect(first.name, isNotEmpty, reason: 'product name was stripped');
+    expect(first.price, greaterThan(0), reason: 'product price was stripped');
+    expect(first.baseImageUrl, isNotNull, reason: 'product image was stripped');
+    expect(first.urlKey, isNotEmpty);
+  });
+
+  test('category listing and product detail resolve', () async {
+    final repository =
+        CategoryRepository(client: GraphQLClientProvider.client.value);
+
+    final categories = await repository.getHomeCategories();
+    expect(categories, isNotEmpty);
+
+    final page = await repository.getFilterProducts(
+      filter: '{"category_id":"4"}',
+      first: 10,
+    );
+    expect(page.products, isNotEmpty);
+    expect(page.totalCount, greaterThan(0));
+    expect(page.products.first.name, isNotNull);
+
+    final product =
+        await repository.getProductByUrlKey('everyday-cotton-t-shirt');
+    expect(product.name, 'Everyday Cotton T-Shirt');
+    expect(product.isConfigurable, isTrue);
+    expect(product.configurableAttributes, hasLength(2));
+    expect(product.variants, hasLength(9));
+    expect(product.allImageUrls, isNotEmpty);
+  });
+
+  test('guest cart add / update / coupon / remove keeps totals consistent',
+      () async {
+    MockStore.instance.resetSession();
+    final cart = CartRepository(client: GraphQLClientProvider.client.value);
+
+    final token = await cart.createCartToken();
+    expect(token.cartToken, isNotEmpty);
+    cart.updateToken(token.sessionToken, isGuest: true);
+
+    // Aurora Wireless Headphones: $199 list, $149 special.
+    var state = await cart.addToCart(productId: 1, quantity: 2);
+    expect(state.items, hasLength(1));
+    expect(state.items.first.quantity, 2);
+    expect(state.subtotal, 298);
+    expect(state.items.first.imageUrl, isNotNull);
+
+    state = await cart.updateCartItem(cartItemId: state.items.first.id, quantity: 3);
+    expect(state.itemsQty, 3);
+    expect(state.subtotal, 447);
+
+    state = await cart.applyCoupon(couponCode: 'WELCOME10');
+    expect(state.couponCode, 'WELCOME10');
+    expect(state.discountAmount, closeTo(44.7, 0.01));
+    expect(state.grandTotal, greaterThan(0));
+
+    state = await cart.removeCartItem(cartItemId: state.items.first.id);
+    expect(state.items, isEmpty);
+  });
+
+  test('configurable variant add uses the variant price', () async {
+    MockStore.instance.resetSession();
+    final cart = CartRepository(client: GraphQLClientProvider.client.value);
+    final token = await cart.createCartToken();
+    cart.updateToken(token.sessionToken, isGuest: true);
+
+    // Variant 103 is Black / L, which carries the $24 special price.
+    final state = await cart.addToCart(
+      productId: 4,
+      quantity: 1,
+      selectedConfigurableOption: 103,
+      superAttribute: [
+        {'color': 1},
+        {'size': 8},
+      ],
+    );
+
+    expect(state.items, hasLength(1));
+    expect(state.items.first.price, 24);
+    expect(state.items.first.options, isNotEmpty);
+  });
+
+  test('login exposes the account dashboard, and a bad login is rejected',
+      () async {
+    MockStore.instance.resetSession();
+    final auth = AuthRepository(client: GraphQLClientProvider.client.value);
+
+    final login = await auth.login(
+      email: 'demo.user@example.com',
+      password: 'ExamplePass123!',
+    );
+    expect(login.success, isTrue);
+    expect(login.token, isNotNull);
+
+    final account = AccountRepository(
+      client: GraphQLClientProvider.authenticatedClient(login.token!).value,
+    );
+
+    final profile = await account.getCustomerProfile();
+    expect(profile.email, 'demo.user@example.com');
+
+    final orders = await account.getCustomerOrders();
+    expect(orders.orders, isNotEmpty);
+
+    final detail =
+        await account.getCustomerOrder(orders.orders.first.numericId!);
+    expect(detail.incrementId, isNotEmpty);
+    expect(detail.items, isNotEmpty);
+
+    final addresses = await account.getCustomerAddresses();
+    expect(addresses, isNotEmpty);
+
+    final wishlist = await account.getWishlist();
+    expect(wishlist.items, isNotEmpty);
+
+    final compare = await account.getCompareItems();
+    expect(compare.items, isNotEmpty);
+
+    await expectLater(
+      auth.login(email: 'invalid@example.com', password: 'whatever'),
+      throwsA(isA<AuthException>()),
+    );
+  });
+
+  test('checkout turns a cart into an order and empties it', () async {
+    MockStore.instance.resetSession();
+    final cart = CartRepository(client: GraphQLClientProvider.client.value);
+    final token = await cart.createCartToken();
+    cart.updateToken(token.sessionToken, isGuest: true);
+    await cart.addToCart(productId: 5, quantity: 1);
+
+    final checkout = CheckoutRepository(
+      client: GraphQLClientProvider.client.value,
+      initialToken: token.sessionToken,
+    );
+
+    final saved = await checkout.saveCheckoutAddress({
+      'billingFirstName': 'Ony',
+      'billingLastName': 'Arianto',
+      'billingEmail': 'demo.user@example.com',
+      'billingAddress': 'Jl. Sudirman 52',
+      'billingCity': 'Jakarta',
+      'billingCountry': 'ID',
+      'billingState': 'JK',
+      'billingPostcode': '12190',
+      'billingPhoneNumber': '+62 811 1234 5678',
+      'useForShipping': true,
+    });
+    expect(saved.success, isTrue);
+
+    final rates = await checkout.getShippingRates();
+    expect(rates, isNotEmpty);
+    expect((await checkout.saveShippingMethod(rates.first.code)).success, isTrue);
+
+    final methods = await checkout.getPaymentMethods();
+    expect(methods, isNotEmpty);
+    expect(
+      (await checkout.savePaymentMethod(methods.first.method)).success,
+      isTrue,
+    );
+
+    final order = await checkout.placeOrder();
+    expect(order.success, isTrue);
+    expect(order.orderIncrementId, isNotNull);
+
+    // The cart is emptied and the order shows up in history.
+    expect((await cart.getCart()).items, isEmpty);
+    expect(MockStore.instance.orders.first.incrementId, order.orderIncrementId);
+  });
+
+  test('the resolver table covers every operation the app issues', () {
+    // Operation names are parsed out of the GraphQL documents, so a query that
+    // gains a resolver-less operation fails here rather than at runtime.
+    final documented = <String>{};
+    for (final file in Directory('lib/core/graphql').listSync().whereType<File>()) {
+      documented.addAll(
+        RegExp(r'\b(?:query|mutation)\s+([A-Za-z_][A-Za-z0-9_]*)\s*[(\{]')
+            .allMatches(file.readAsStringSync())
+            .map((match) => match.group(1)!),
+      );
+    }
+
+    final missing = documented.difference(mockResolvers.keys.toSet());
+    expect(missing, isEmpty, reason: 'operations with no mock resolver');
+  });
+}
