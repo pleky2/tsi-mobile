@@ -167,7 +167,6 @@ class AccountQueries {
           state
           city
           postcode
-          useForShipping
           defaultAddress
         }
       }
@@ -193,7 +192,9 @@ class AccountQueries {
   ///   Fields: addressId (Int, optional — omit for create),
   ///           firstName, lastName, email, phone, address1, address2,
   ///           country, state, city, postcode,
-  ///           useForShipping (Boolean), defaultAddress (Boolean)
+  ///           companyName, vatId, defaultAddress (Boolean)
+  ///   Note: the input has no useForShipping — that field belongs to
+  ///   createCheckoutAddressInput, not to the customer address book.
   static const String createAddUpdateCustomerAddress = r'''
     mutation createAddUpdateCustomerAddress($input: createAddUpdateCustomerAddressInput!) {
       createAddUpdateCustomerAddress(input: $input) {
@@ -210,7 +211,6 @@ class AccountQueries {
           state
           city
           postcode
-          useForShipping
           defaultAddress
         }
       }
@@ -262,8 +262,9 @@ class AccountQueries {
     mutation createCustomerProfileDelete($input: createCustomerProfileDeleteInput!) {
       createCustomerProfileDelete(input: $input) {
         customerProfileDelete {
-          success
-          message
+          id
+          _id
+          email
         }
       }
     }
@@ -888,10 +889,10 @@ mutation createReorderOrder($input: createReorderOrderInput!) {
   ''';
 
   /// Get a single customer order shipment detail by ID.
-  /// Bagisto API query: customerOrderShipment(id: Int!)
+  /// Bagisto API query: customerOrderShipment(id: ID!)
   /// Returns: Shipment with items
   static const String getCustomerOrderShipment = r'''
-    query getOrderShipment($id: Int!) {
+    query getOrderShipment($id: ID!) {
       customerOrderShipment(id: $id) {
         id
         _id

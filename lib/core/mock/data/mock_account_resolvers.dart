@@ -389,12 +389,18 @@ final Map<String, MockResolver> accountResolvers = {
   },
 
   'createCustomerProfileDelete': (request) {
+    // CustomerProfileDelete returns the deleted customer record, not a
+    // success/message pair — capture it before the session is torn down.
+    final customer = _store.customer;
     _store.resetSession();
     return {
       'createCustomerProfileDelete': {
         'customerProfileDelete': {
-          'success': true,
-          'message': 'Account deleted successfully',
+          'id': customer == null
+              ? null
+              : '/api/shop/customers/${customer.id}',
+          '_id': customer?.id.toString(),
+          'email': customer?.email,
         },
       },
     };
@@ -443,10 +449,9 @@ final Map<String, MockResolver> accountResolvers = {
     return {
       'createAddUpdateCustomerAddress': {
         'addUpdateCustomerAddress': {
+          // createAddUpdateCustomerAddressPayloadData carries the address
+          // fields only — no useForShipping, no success/message pair.
           ...stored.toNode(),
-          'useForShipping': true,
-          'success': true,
-          'message': 'Address saved successfully',
         },
       },
     };
@@ -472,9 +477,6 @@ final Map<String, MockResolver> accountResolvers = {
       'createAddUpdateCustomerAddress': {
         'addUpdateCustomerAddress': {
           ...updated.toNode(),
-          'useForShipping': true,
-          'success': true,
-          'message': 'Default address updated',
         },
       },
     };
