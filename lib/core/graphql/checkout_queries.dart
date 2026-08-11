@@ -99,20 +99,22 @@ class CheckoutQueries {
     }
   ''';
 
-  /// Alternative query using country code
-  static const String getCountryStatesByCode = r'''
-    query countryStatesByCode($countryCode: String!, $first: Int) {
-      countryStates(countryCode: $countryCode, first: $first) {
-        edges {
-          node {
-            id
-            _id
-            code
-            defaultName
-            countryId
-            countryCode
-          }
-        }
+  // There is deliberately no by-country-code variant: `countryStates` takes
+  // `countryId: Int!` only. States are loaded as a dependent dropdown using
+  // the `_id` of the country already selected from `countries`.
+
+  /// Read back just the order number for the thank-you page.
+  ///
+  /// `createCheckoutOrder` is an action mutation and returns only
+  /// `id`/`orderId`; the human-readable number lives on the persisted order.
+  /// Requires a customer Bearer — there is no guest re-read endpoint, so
+  /// guests fall back to displaying `orderId`.
+  static const String getCheckoutOrderIncrementId = r'''
+    query checkoutOrderIncrementId($id: ID!) {
+      customerOrder(id: $id) {
+        id
+        _id
+        incrementId
       }
     }
   ''';
@@ -160,14 +162,18 @@ class CheckoutMutations {
     }
   ''';
 
-  /// Place order
+  /// Place order.
+  ///
+  /// This is an action mutation: it returns a small result object
+  /// (`id`, `orderId`, `success`, `message`), not the order entity. The
+  /// human-readable order number lives on the persisted order — see
+  /// [getCheckoutOrderIncrementId].
   static const String createCheckoutOrder = r'''
     mutation createCheckoutOrder {
       createCheckoutOrder(input: {}) {
         checkoutOrder {
           id
           orderId
-          orderIncrementId
           success
           message
         }

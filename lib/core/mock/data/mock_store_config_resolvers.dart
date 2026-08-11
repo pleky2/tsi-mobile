@@ -221,18 +221,6 @@ Map<String, dynamic> mockConnection(
   };
 }
 
-/// Looks up states for a country code, e.g. `US`.
-List<Map<String, dynamic>> mockStatesForCountryCode(String? code) {
-  if (code == null || code.isEmpty) return const [];
-  final country = mockCountries.firstWhere(
-    (c) => (c['code'] as String).toUpperCase() == code.toUpperCase(),
-    orElse: () => const {},
-  );
-  final id = country['_id'] as int?;
-  if (id == null) return const [];
-  return mockStatesByCountryId[id] ?? const [];
-}
-
 final Map<String, MockResolver> storeConfigResolvers = {
   'getChannelByID': (request) => {
         'channel': {
@@ -258,10 +246,5 @@ final Map<String, MockResolver> storeConfigResolvers = {
     final countryId = request.intVariable('countryId');
     final states = mockStatesByCountryId[countryId] ?? const [];
     return {'countryStates': mockConnection(states)};
-  },
-  'countryStatesByCode': (request) {
-    final code = request.variable<String>('countryCode') ??
-        request.variable<String>('code');
-    return {'countryStates': mockConnection(mockStatesForCountryCode(code))};
   },
 };

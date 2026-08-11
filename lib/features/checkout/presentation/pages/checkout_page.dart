@@ -1048,11 +1048,10 @@ class _CheckoutPageViewState extends State<_CheckoutPageView> {
                   _selectedBillingState = null;
                   _billingStateDisplayCtrl.clear();
                 });
-                if (country.numericId > 0 || country.code.isNotEmpty) {
+                if (country.numericId > 0) {
                   context.read<CheckoutBloc>().add(
                     FetchCountryStates(
                       countryId: country.numericId,
-                      countryCode: country.code,
                       formType: 'billing',
                     ),
                   );
@@ -1209,11 +1208,10 @@ class _CheckoutPageViewState extends State<_CheckoutPageView> {
                   _selectedShippingState = null;
                   _shippingStateDisplayCtrl.clear();
                 });
-                if (country.numericId > 0 || country.code.isNotEmpty) {
+                if (country.numericId > 0) {
                   context.read<CheckoutBloc>().add(
                     FetchCountryStates(
                       countryId: country.numericId,
-                      countryCode: country.code,
                       formType: 'shipping',
                     ),
                   );

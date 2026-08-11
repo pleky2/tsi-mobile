@@ -116,20 +116,18 @@ class RefreshSavedAddresses extends CheckoutEvent {
 
 /// Fetch states for a specific country (by numeric country ID or country code)
 class FetchCountryStates extends CheckoutEvent {
+  /// Numeric country id (`_id` from the `countries` list). `countryStates`
+  /// takes `countryId: Int!`; there is no by-code lookup in the API.
   final int countryId;
-
-  /// Country code (e.g., 'IN', 'US') - optional fallback if countryId is 0
-  final String? countryCode;
 
   /// Which form this is for: 'billing' or 'shipping'
   final String formType;
   const FetchCountryStates({
     required this.countryId,
-    this.countryCode,
     this.formType = 'billing',
   });
   @override
-  List<Object?> get props => [countryId, countryCode, formType];
+  List<Object?> get props => [countryId, formType];
 }
 
 // ─── State ─────────────────────────────────────────────────────────────────
@@ -1411,11 +1409,23 @@ class CheckoutBloc extends Bloc<CheckoutEvent, CheckoutState> {
       final response = await repository.placeOrder();
       debugPrint('[CheckoutBloc] placeOrder orderId=${response.orderId}');
       if (response.success) {
+        // The mutation returns no order number. Signed-in customers can read
+        // it back off the persisted order; guests have no re-read endpoint and
+        // fall back to showing orderId on the thank-you page.
+        var placed = response;
+        if (!state.isGuest && response.orderId != null) {
+          final incrementId = await repository.fetchOrderIncrementId(
+            response.orderId!,
+          );
+          if (incrementId != null) {
+            placed = response.copyWith(orderIncrementId: incrementId);
+          }
+        }
         emit(
           state.copyWith(
             status: CheckoutStatus.orderPlaced,
             isPlacingOrder: false,
-            orderResponse: response,
+            orderResponse: placed,
             successMessage: response.message ?? 'Order placed successfully!',
           ),
         );
@@ -1600,7 +1610,7 @@ class CheckoutBloc extends Bloc<CheckoutEvent, CheckoutState> {
     Emitter<CheckoutState> emit,
   ) async {
     debugPrint(
-      '[CheckoutBloc] FetchCountryStates: countryId=${event.countryId}, countryCode=${event.countryCode}, formType=${event.formType}',
+      '[CheckoutBloc] FetchCountryStates: countryId=${event.countryId}, formType=${event.formType}',
     );
     if (event.formType == 'shipping') {
       emit(
@@ -1611,10 +1621,7 @@ class CheckoutBloc extends Bloc<CheckoutEvent, CheckoutState> {
     }
 
     try {
-      final states = await repository.getCountryStates(
-        event.countryId,
-        countryCode: event.countryCode,
-      );
+      final states = await repository.getCountryStates(event.countryId);
       debugPrint(
         '[CheckoutBloc] fetched ${states.length} states for countryId=${event.countryId}',
       );

@@ -193,11 +193,17 @@ void main() {
 
     final order = await checkout.placeOrder();
     expect(order.success, isTrue);
-    expect(order.orderIncrementId, isNotNull);
+    // createCheckoutOrder is an action mutation: it returns orderId, never an
+    // order number. The thank-you page reads that back separately.
+    expect(order.orderId, isNotNull);
+    expect(order.orderIncrementId, isNull);
+
+    final incrementId = await checkout.fetchOrderIncrementId(order.orderId!);
+    expect(incrementId, isNotNull);
 
     // The cart is emptied and the order shows up in history.
     expect((await cart.getCart()).items, isEmpty);
-    expect(MockStore.instance.orders.first.incrementId, order.orderIncrementId);
+    expect(MockStore.instance.orders.first.incrementId, incrementId);
   });
 
   test('the resolver table covers every operation the app issues', () {

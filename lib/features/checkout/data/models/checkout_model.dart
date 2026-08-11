@@ -346,13 +346,25 @@ class CheckoutOrderResponse {
     this.message,
   });
 
+  /// Not returned by `createCheckoutOrder` — the mutation's result object has
+  /// no order number. Filled in afterwards from `customerOrder(id:)` for
+  /// signed-in customers; stays null for guests.
   factory CheckoutOrderResponse.fromJson(Map<String, dynamic> json) {
     return CheckoutOrderResponse(
       id: json['id']?.toString(),
       orderId: json['orderId']?.toString(),
-      orderIncrementId: json['orderIncrementId']?.toString(),
       success: json['success'] as bool? ?? (json['orderId'] != null),
       message: json['message'] as String?,
+    );
+  }
+
+  CheckoutOrderResponse copyWith({String? orderIncrementId}) {
+    return CheckoutOrderResponse(
+      id: id,
+      orderId: orderId,
+      orderIncrementId: orderIncrementId ?? this.orderIncrementId,
+      success: success,
+      message: message,
     );
   }
 }

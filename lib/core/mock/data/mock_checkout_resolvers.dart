@@ -218,13 +218,33 @@ final Map<String, MockResolver> checkoutResolvers = {
     final order = _store.placeOrder();
     return {
       'createCheckoutOrder': {
+        // Action-result object: no order number here. It is read back via
+        // checkoutOrderIncrementId below.
         'checkoutOrder': {
           'id': '${order.id}',
           'orderId': '${order.id}',
-          'orderIncrementId': order.incrementId,
           'success': true,
           'message': 'Order placed successfully',
         },
+      },
+    };
+  },
+
+  // Thank-you page reads the order number back off the persisted order.
+  // Customer-scoped: guests get an error here, matching the real API.
+  'checkoutOrderIncrementId': (request) {
+    final id = request.intVariable('id');
+    final order = _store.orders.firstWhere(
+      (o) => o.id == id,
+      orElse: () => _store.orders.isEmpty
+          ? throw StateError('No mock order with id $id')
+          : _store.orders.first,
+    );
+    return {
+      'customerOrder': {
+        'id': '/api/shop/customer-orders/${order.id}',
+        '_id': order.id,
+        'incrementId': order.incrementId,
       },
     };
   },

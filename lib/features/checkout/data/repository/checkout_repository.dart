@@ -180,30 +180,19 @@ class CheckoutRepository {
 
   /// Fetch states/provinces for a specific country by its numeric ID.
   /// API: https://api-docs.bagisto.com/api/graphql-api/shop/queries/get-country-state.html
-  /// Tries with countryId first, then falls back to countryCode if available
-  Future<List<BagistoCountryState>> getCountryStates(
-    int countryId, {
-    String? countryCode,
-  }) async {
-    debugPrint(
-      '[CheckoutRepo] getCountryStates countryId=$countryId, countryCode=$countryCode',
-    );
+  ///
+  /// `countryStates` takes `countryId: Int!` — there is no by-code lookup.
+  /// The id comes from the `countries` list the caller already rendered.
+  Future<List<BagistoCountryState>> getCountryStates(int countryId) async {
+    debugPrint('[CheckoutRepo] getCountryStates countryId=$countryId');
 
-    // If no valid countryId, try fallback with countryCode
     if (countryId <= 0) {
-      if (countryCode != null && countryCode.isNotEmpty) {
-        debugPrint(
-          '[CheckoutRepo] countryId invalid, falling back to countryCode=$countryCode',
-        );
-        return _getCountryStatesByCode(countryCode);
-      }
       debugPrint(
-        '[CheckoutRepo] getCountryStates: invalid countryId=$countryId and no countryCode, returning empty',
+        '[CheckoutRepo] getCountryStates: invalid countryId=$countryId, returning empty',
       );
       return [];
     }
 
-    // Query with countryId (Int! required) — do NOT pass countryCode here
     final Map<String, dynamic> variables = {
       'countryId': countryId,
       'first': 200,
@@ -221,11 +210,6 @@ class CheckoutRepository {
 
     if (result.hasException) {
       debugPrint('[CheckoutRepo] getCountryStates error: ${result.exception}');
-      // Fallback to countryCode query if available
-      if (countryCode != null && countryCode.isNotEmpty) {
-        debugPrint('[CheckoutRepo] Retrying with countryCode: $countryCode');
-        return _getCountryStatesByCode(countryCode);
-      }
       return [];
     }
 
@@ -238,13 +222,6 @@ class CheckoutRepository {
     final statesData = result.data?['countryStates'];
     if (statesData == null) {
       debugPrint('[CheckoutRepo] getCountryStates: countryStates is null');
-      // Try alternative query with countryCode if available
-      if (countryCode != null && countryCode.isNotEmpty && countryId <= 0) {
-        debugPrint(
-          '[CheckoutRepo] Trying alternative query with countryCode: $countryCode',
-        );
-        return _getCountryStatesByCode(countryCode);
-      }
       return [];
     }
 
@@ -286,71 +263,6 @@ class CheckoutRepository {
         .toList();
   }
 
-  /// Alternative: Fetch states using country code
-  Future<List<BagistoCountryState>> _getCountryStatesByCode(
-    String countryCode,
-  ) async {
-    debugPrint(
-      '[CheckoutRepo] _getCountryStatesByCode countryCode=$countryCode',
-    );
-
-    final result = await _authedClient.query(
-      QueryOptions(
-        document: gql(CheckoutQueries.getCountryStatesByCode),
-        variables: {'countryCode': countryCode, 'first': 200},
-        fetchPolicy: FetchPolicy.networkOnly,
-      ),
-    );
-
-    debugPrint(
-      '[CheckoutRepo] _getCountryStatesByCode raw result: ${result.data}',
-    );
-
-    if (result.hasException) {
-      debugPrint(
-        '[CheckoutRepo] _getCountryStatesByCode error: ${result.exception}',
-      );
-      return [];
-    }
-
-    _logCheckoutApiDetails(
-      'getCountryStatesByCode',
-      variables: {'countryCode': countryCode, 'first': 200},
-      responseData: result.data,
-    );
-
-    final statesData = result.data?['countryStates'];
-    if (statesData == null) {
-      debugPrint(
-        '[CheckoutRepo] _getCountryStatesByCode: countryStates is null',
-      );
-      return [];
-    }
-
-    List<dynamic> statesList;
-    if (statesData is List) {
-      statesList = statesData;
-    } else if (statesData is Map) {
-      final edges = statesData['edges'] as List?;
-      if (edges != null) {
-        statesList = edges
-            .map((edge) => edge is Map ? edge['node'] : edge)
-            .where((node) => node != null)
-            .toList();
-      } else {
-        statesList = [];
-      }
-    } else {
-      return [];
-    }
-
-    return statesList
-        .map(
-          (e) =>
-              BagistoCountryState.fromJson((e ?? {}) as Map<String, dynamic>),
-        )
-        .toList();
-  }
 
   /// Fetch saved checkout addresses (cursor connection format)
   Future<List<CheckoutAddress>> getCheckoutAddresses() async {
@@ -703,6 +615,38 @@ class CheckoutRepository {
     }
 
     return CheckoutOrderResponse.fromJson(data);
+  }
+
+  /// Read the human-readable order number for a just-placed order.
+  ///
+  /// `createCheckoutOrder` returns only `orderId`, so the thank-you page reads
+  /// the number back from the persisted order. Signed-in customers only —
+  /// there is no guest re-read endpoint. Returns null on any failure rather
+  /// than throwing: the order is already placed and confirmation must render
+  /// regardless.
+  Future<String?> fetchOrderIncrementId(String orderId) async {
+    debugPrint('[CheckoutRepo] fetchOrderIncrementId orderId=$orderId');
+    try {
+      final result = await _authedClient.query(
+        QueryOptions(
+          document: gql(CheckoutQueries.getCheckoutOrderIncrementId),
+          variables: {'id': orderId},
+          fetchPolicy: FetchPolicy.networkOnly,
+        ),
+      );
+
+      if (result.hasException) {
+        debugPrint(
+          '[CheckoutRepo] fetchOrderIncrementId error: ${result.exception}',
+        );
+        return null;
+      }
+
+      return result.data?['customerOrder']?['incrementId']?.toString();
+    } catch (e) {
+      debugPrint('[CheckoutRepo] fetchOrderIncrementId failed: $e');
+      return null;
+    }
   }
 
   /// Apply coupon code
