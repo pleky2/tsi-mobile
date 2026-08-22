@@ -90,6 +90,57 @@ final Map<String, MockResolver> authResolvers = {
     };
   },
 
+  // Custom extension: social sign-in (login + first-time registration in
+  // one step). A real backend verifies `idToken` with the provider; the mock
+  // just checks the shape and rejects the usual error-path emails.
+  'customerSocialLogin': (request) {
+    final input = request.variables['input'] as Map<String, dynamic>? ?? const {};
+    final email = (input['email'] ?? '').toString().trim();
+    final signUpType = (input['signUpType'] ?? '').toString().trim();
+    final providerUserId = (input['providerUserId'] ?? '').toString().trim();
+
+    if (email.isEmpty || signUpType.isEmpty || providerUserId.isEmpty) {
+      return {
+        'createCustomerSocialLogin': {
+          'customerLogin': {
+            'id': null,
+            'success': false,
+            'message': 'email, signUpType and providerUserId are required.',
+          },
+        },
+      };
+    }
+
+    if (mockRejectedEmails.contains(email.toLowerCase())) {
+      return {
+        'createCustomerSocialLogin': {
+          'customerLogin': {
+            'id': null,
+            'success': false,
+            'message': 'This account has been disabled.',
+          },
+        },
+      };
+    }
+
+    final customer = _signIn(
+      email: email,
+      firstName: input['firstName']?.toString(),
+      lastName: input['lastName']?.toString(),
+    );
+    return {
+      'createCustomerSocialLogin': {
+        'customerLogin': {
+          'id': '${customer.id}',
+          'apiToken': customer.apiToken,
+          'token': customer.token,
+          'success': true,
+          'message': 'Logged in successfully via $signUpType',
+        },
+      },
+    };
+  },
+
   'registerCustomer': (request) {
     final input = request.variables['input'] as Map<String, dynamic>? ?? const {};
     final email = (input['email'] ?? '').toString().trim();

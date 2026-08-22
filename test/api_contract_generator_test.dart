@@ -513,6 +513,17 @@ const Map<String, Map<String, dynamic>> _exampleVariables = {
   // Checkout
   'createCheckoutAddress': {
     'input': {
+  'customerSocialLogin': {
+    'input': {
+      'email': 'demo.google.user@gmail.com',
+      'firstName': 'Demo',
+      'lastName': 'Google User',
+      'signUpType': 'google',
+      'providerUserId': 'google-uid-1001',
+      'idToken': '<google-id-token>',
+      'deviceToken': '<fcm-device-token>',
+    },
+  },
       'billingFirstName': 'Ony',
       'billingLastName': 'Arianto',
       'billingEmail': 'demo.user@example.com',

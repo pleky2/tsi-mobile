@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import '../../data/repository/auth_repository.dart';
 import '../../domain/services/auth_storage.dart';
+import '../../domain/services/google_auth_service.dart';
 import '../../../../core/graphql/graphql_client.dart';
 import '../../../../core/notifications/device_token_service.dart';
 
@@ -56,6 +57,11 @@ class AuthRegisterRequested extends AuthEvent {
     confirmPassword,
     deviceToken,
   ];
+}
+
+/// Sign in (or register on first use) with a Google account.
+class AuthGoogleSignInRequested extends AuthEvent {
+  const AuthGoogleSignInRequested();
 }
 
 class AuthForgotPasswordRequested extends AuthEvent {
@@ -143,11 +149,15 @@ class AuthError extends AuthState {
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final AuthRepository repository;
+  final GoogleAuthService googleAuth;
 
-  AuthBloc({required this.repository}) : super(const AuthInitial()) {
+  AuthBloc({required this.repository, GoogleAuthService? googleAuth})
+    : googleAuth = googleAuth ?? GoogleAuthService(),
+      super(const AuthInitial()) {
     on<AuthCheckStatus>(_onCheckStatus);
     on<AuthLoginRequested>(_onLogin);
     on<AuthRegisterRequested>(_onRegister);
+    on<AuthGoogleSignInRequested>(_onGoogleSignIn);
     on<AuthForgotPasswordRequested>(_onForgotPassword);
     on<AuthLogoutRequested>(_onLogout);
   }
@@ -227,6 +237,69 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     } catch (e) {
       debugPrint('❌ Login error: $e');
       emit(const AuthError(message: 'Something went wrong. Please try again.'));
+    }
+  }
+
+  Future<void> _onGoogleSignIn(
+    AuthGoogleSignInRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    emit(const AuthLoading());
+    try {
+      final profile = await googleAuth.signIn();
+      if (profile == null) {
+        // User closed the account picker — back to the signed-out state
+        // without an error banner.
+        emit(const AuthUnauthenticated());
+        return;
+      }
+
+      final deviceToken = await DeviceTokenService.getDeviceToken();
+      final loginResult = await repository.socialLogin(
+        email: profile.email,
+        firstName: profile.firstName,
+        lastName: profile.lastName,
+        signUpType: profile.signUpType,
+        providerUserId: profile.providerUserId,
+        idToken: profile.idToken,
+        deviceToken: deviceToken,
+      );
+
+      final token = loginResult.token ?? '';
+      if (token.isEmpty) {
+        emit(const AuthError(message: 'No token received from server'));
+        return;
+      }
+
+      final displayName =
+          '${profile.firstName} ${profile.lastName}'.trim();
+      await AuthStorage.saveToken(token);
+      await AuthStorage.saveUserInfo(
+        name: displayName.isNotEmpty ? displayName : profile.email,
+        email: profile.email,
+        userId: loginResult.id,
+      );
+
+      debugPrint('✅ Google sign-in successful — ${profile.email}');
+      emit(
+        AuthAuthenticated(
+          token: token,
+          userName: displayName.isNotEmpty ? displayName : profile.email,
+          userEmail: profile.email,
+          userId: loginResult.id,
+          deviceToken: deviceToken,
+        ),
+      );
+    } on AuthException catch (e) {
+      debugPrint('❌ Google sign-in failed: ${e.message}');
+      emit(AuthError(message: e.message));
+    } catch (e) {
+      debugPrint('❌ Google sign-in error: $e');
+      emit(
+        const AuthError(
+          message: 'Google sign-in is unavailable. Please try again.',
+        ),
+      );
     }
   }
 

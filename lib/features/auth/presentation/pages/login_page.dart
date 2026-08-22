@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../bloc/auth_bloc.dart';
+import '../widgets/google_sign_in_button.dart';
 import 'forgot_password_page.dart';
 import 'sign_up_page.dart';
 import '../../../../core/widgets/app_back_button.dart';
@@ -240,8 +240,8 @@ class _LoginPageState extends State<LoginPage> {
                             key: const Key('login_submit_button'),
                             onPressed: isLoading ? null : _handleLogin,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary500,
-                              foregroundColor: AppColors.white,
+                              backgroundColor: AppColors.lime,
+                              foregroundColor: AppColors.ink,
                               disabledBackgroundColor: AppColors.primary500
                                   .withValues(alpha: 0.6),
                               elevation: 0,
@@ -273,49 +273,12 @@ class _LoginPageState extends State<LoginPage> {
                     },
                   ),
 
-                  const SizedBox(height: 36),
+                  const SizedBox(height: 28),
 
-                  // ── Divider with "Sign in with" ──
-                  // Row(
-                  //   children: [
-                  //     Expanded(
-                  //       child: Divider(
-                  //         color: isDark
-                  //             ? AppColors.neutral700
-                  //             : AppColors.neutral200,
-                  //       ),
-                  //     ),
-                  //     Padding(
-                  //       padding: const EdgeInsets.symmetric(horizontal: 16),
-                  //       child: Text(
-                  //         'Sign in with',
-                  //         style: TextStyle(
-                  //           fontFamily: 'Roboto',
-                  //           fontWeight: FontWeight.w400,
-                  //           fontSize: 16,
-                  //           height: 1.17,
-                  //           color: isDark
-                  //               ? AppColors.neutral400
-                  //               : AppColors.neutral600,
-                  //         ),
-                  //       ),
-                  //     ),
-                  //     Expanded(
-                  //       child: Divider(
-                  //         color: isDark
-                  //             ? AppColors.neutral700
-                  //             : AppColors.neutral200,
-                  //       ),
-                  //     ),
-                  //   ],
-                  // ),
-                  //
-                  // const SizedBox(height: 18),
-                  //
-                  // // ── Social Login Icons ──
-                  // const Center(child: SocialLoginIcons()),
-                  //
-                  // const SizedBox(height: 36),
+                  // ── Google sign-in ──
+                  const GoogleSignInButton(),
+
+                  const SizedBox(height: 28),
 
                   // ── Sign Up Link ──
                   Row(
@@ -367,10 +330,10 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget _buildLogo(bool isDark) {
     return Center(
-      child: SvgPicture.asset(
-        'assets/images/bagisto_logo.svg',
-        height: 60,
-        width: 60,
+      child: Image.asset(
+        'assets/images/tsi_logo_mark.png',
+        height: 64,
+        fit: BoxFit.contain,
       ),
     );
   }

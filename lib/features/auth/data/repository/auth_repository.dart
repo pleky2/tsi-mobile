@@ -71,6 +71,59 @@ class AuthRepository {
     return loginResult;
   }
 
+  /// Social sign-in (Google, …) — logs in, registering on first use.
+  /// Custom extension; see `socialLoginMutation` in auth_mutations.dart.
+  Future<CustomerLogin> socialLogin({
+    required String email,
+    required String firstName,
+    required String lastName,
+    required String signUpType,
+    required String providerUserId,
+    String? idToken,
+    String? deviceToken,
+  }) async {
+    debugPrint('🔐 AuthRepo.socialLogin — $signUpType <$email>');
+
+    final token = deviceToken ?? await DeviceTokenService.getDeviceToken();
+
+    final result = await client.mutate(
+      MutationOptions(
+        document: gql(socialLoginMutation),
+        variables: {
+          'input': {
+            'email': email,
+            'firstName': firstName,
+            'lastName': lastName,
+            'signUpType': signUpType,
+            'providerUserId': providerUserId,
+            if (idToken != null) 'idToken': idToken,
+            if (token != null) 'deviceToken': token,
+          },
+        },
+        fetchPolicy: FetchPolicy.noCache,
+      ),
+    );
+
+    if (result.hasException) {
+      final message = _extractErrorMessage(result.exception!);
+      debugPrint('🔐 AuthRepo.socialLogin — exception: $message');
+      throw AuthException(message);
+    }
+
+    final data = result.data?['createCustomerSocialLogin']?['customerLogin'];
+    if (data == null) {
+      throw AuthException('Invalid response from server');
+    }
+
+    final loginResult = CustomerLogin.fromJson(data);
+    if (!loginResult.success) {
+      throw AuthException(loginResult.message ?? 'Social sign-in failed');
+    }
+
+    debugPrint('🔐 AuthRepo.socialLogin — success');
+    return loginResult;
+  }
+
   /// Register a new customer.
   /// Matches Bagisto API: firstName, lastName, email, password, confirmPassword
   /// Automatically includes FCM device token in the request if available.

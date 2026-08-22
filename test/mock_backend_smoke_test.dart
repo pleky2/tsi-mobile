@@ -222,3 +222,33 @@ void main() {
     expect(missing, isEmpty, reason: 'operations with no mock resolver');
   });
 }
+  test('google social sign-in registers-or-logs-in and rejects bad accounts',
+      () async {
+    MockStore.instance.resetSession();
+    final auth = AuthRepository(client: GraphQLClientProvider.client.value);
+
+    final login = await auth.socialLogin(
+      email: 'demo.google.user@gmail.com',
+      firstName: 'Demo',
+      lastName: 'Google User',
+      signUpType: 'google',
+      providerUserId: 'google-uid-1001',
+      idToken: 'mock-google-id-token',
+    );
+    expect(login.success, isTrue);
+    expect(login.token, isNotNull);
+    expect(MockStore.instance.customer?.email, 'demo.google.user@gmail.com');
+    expect(MockStore.instance.customer?.firstName, 'Demo');
+
+    await expectLater(
+      auth.socialLogin(
+        email: 'invalid@example.com',
+        firstName: 'Bad',
+        lastName: 'Actor',
+        signUpType: 'google',
+        providerUserId: 'google-uid-666',
+      ),
+      throwsA(isA<AuthException>()),
+    );
+  });
+
