@@ -505,7 +505,7 @@ class _CategoryProductsGridViewState extends State<_CategoryProductsGridView>
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.primary500,
+                            color: AppColors.lime,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -514,7 +514,7 @@ class _CategoryProductsGridViewState extends State<_CategoryProductsGridView>
                               fontFamily: 'Roboto',
                               fontSize: 12,
                               fontWeight: FontWeight.w400,
-                              color: AppColors.white,
+                              color: AppColors.ink,
                             ),
                           ),
                         ),
@@ -679,14 +679,14 @@ class _CategoryProductsGridViewState extends State<_CategoryProductsGridView>
                 );
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary500,
+                backgroundColor: AppColors.lime,
               ),
               child: Text(
                 l10n.commonRetry,
                 style: TextStyle(
                   fontFamily: 'Roboto',
                   fontWeight: FontWeight.w600,
-                  color: AppColors.white,
+                  color: AppColors.ink,
                 ),
               ),
             ),

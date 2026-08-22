@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../../../../core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image/image.dart' as img;
@@ -188,8 +189,8 @@ class _ImageSearchScreenState extends State<ImageSearchScreen> {
                   icon: const Icon(Icons.check),
                   label: Text(l10n.searchSearch),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
-                    foregroundColor: Colors.white,
+                    backgroundColor: AppColors.lime,
+                    foregroundColor: AppColors.ink,
                   ),
                 ),
               ),
@@ -332,7 +333,7 @@ class _ImageSearchScreenState extends State<ImageSearchScreen> {
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: Colors.blue,
+                            color: AppColors.primary500,
                           ),
                         ),
                       ],
@@ -385,9 +386,9 @@ class _ImageSearchScreenState extends State<ImageSearchScreen> {
                         }
                       : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
+                    backgroundColor: AppColors.lime,
                     disabledBackgroundColor: Colors.grey,
-                    foregroundColor: Colors.white,
+                    foregroundColor: AppColors.ink,
                   ),
                   child: Text(l10n.searchSearch),
                 ),
@@ -411,11 +412,11 @@ class _ImageSearchScreenState extends State<ImageSearchScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: label.isSelected
-              ? Colors.blue.shade50
+              ? AppColors.neutral100
               : (isDark ? Colors.grey.shade800 : Colors.grey.shade100),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: label.isSelected ? Colors.blue : Colors.transparent,
+            color: label.isSelected ? AppColors.lime : Colors.transparent,
             width: 2,
           ),
         ),
@@ -427,7 +428,7 @@ class _ImageSearchScreenState extends State<ImageSearchScreen> {
                 label.name,
                 style: TextStyle(
                   color: label.isSelected
-                      ? Colors.blue.shade900
+                      ? AppColors.ink
                       : (isDark ? Colors.white : Colors.black87),
                   fontWeight: label.isSelected ? FontWeight.w600 : FontWeight.w500,
                   fontSize: 14,
@@ -439,7 +440,7 @@ class _ImageSearchScreenState extends State<ImageSearchScreen> {
               '${(label.confidence * 100).toStringAsFixed(0)}%',
               style: TextStyle(
                 color: label.isSelected
-                    ? Colors.blue
+                    ? AppColors.primary500
                     : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
@@ -449,7 +450,7 @@ class _ImageSearchScreenState extends State<ImageSearchScreen> {
               const SizedBox(width: 8),
               Icon(
                 Icons.check_circle,
-                color: Colors.blue.shade700,
+                color: AppColors.primary600,
                 size: 18,
               ),
             ],
@@ -495,7 +496,7 @@ class _CropOverlayPainter extends CustomPainter {
       canvas.drawRect(
         cropRect,
         Paint()
-          ..color = Colors.blue
+          ..color = AppColors.lime
           ..strokeWidth = 2
           ..style = PaintingStyle.stroke,
       );
@@ -508,7 +509,7 @@ class _CropOverlayPainter extends CustomPainter {
         Offset(left, bottom),
         Offset(right, bottom)
       ]) {
-        canvas.drawCircle(corner, handleSize / 2, Paint()..color = Colors.blue);
+        canvas.drawCircle(corner, handleSize / 2, Paint()..color = AppColors.lime);
       }
     }
   }

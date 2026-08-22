@@ -247,8 +247,8 @@ class _AccountDashboardPageState extends State<AccountDashboardPage>
                 );
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary500,
-                foregroundColor: AppColors.white,
+                backgroundColor: AppColors.lime,
+                foregroundColor: AppColors.ink,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),

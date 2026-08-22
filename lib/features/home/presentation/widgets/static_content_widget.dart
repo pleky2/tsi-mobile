@@ -366,8 +366,8 @@ class StaticContentWidget extends StatelessWidget {
                       ElevatedButton(
                         onPressed: onViewAllPressed,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary500,
-                          foregroundColor: AppColors.white,
+                          backgroundColor: AppColors.lime,
+                          foregroundColor: AppColors.ink,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 24,
                             vertical: 12,

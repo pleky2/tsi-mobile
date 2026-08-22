@@ -1627,13 +1627,13 @@ class _CheckoutPageViewState extends State<_CheckoutPageView> {
               child: useSameAddress
                   ? Container(
                       decoration: BoxDecoration(
-                        color: AppColors.primary500,
+                        color: AppColors.lime,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: const Icon(
                         Icons.check,
                         size: 18,
-                        color: AppColors.white,
+                        color: AppColors.ink,
                       ),
                     )
                   : Container(
@@ -1680,13 +1680,13 @@ class _CheckoutPageViewState extends State<_CheckoutPageView> {
               child: _saveToAddressBook
                   ? Container(
                       decoration: BoxDecoration(
-                        color: AppColors.primary500,
+                        color: AppColors.lime,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: const Icon(
                         Icons.check,
                         size: 18,
-                        color: AppColors.white,
+                        color: AppColors.ink,
                       ),
                     )
                   : Container(

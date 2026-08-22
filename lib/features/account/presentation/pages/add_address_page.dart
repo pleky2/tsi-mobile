@@ -865,8 +865,8 @@ class _AddAddressPageState extends State<AddAddressPage> {
         child: ElevatedButton(
           onPressed: _isSubmitting ? null : _onSubmit,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary500,
-            foregroundColor: AppColors.white,
+            backgroundColor: AppColors.lime,
+            foregroundColor: AppColors.ink,
             disabledBackgroundColor: AppColors.primary500.withAlpha(128),
             disabledForegroundColor: AppColors.white.withAlpha(180),
             elevation: 0,

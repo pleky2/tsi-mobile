@@ -189,8 +189,8 @@ class CategoryPage extends StatelessWidget {
                 context.read<CategoryBloc>().add(LoadCategories());
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary500,
-                foregroundColor: AppColors.white,
+                backgroundColor: AppColors.lime,
+                foregroundColor: AppColors.ink,
               ),
               child: Text(l10n.commonRetry),
             ),

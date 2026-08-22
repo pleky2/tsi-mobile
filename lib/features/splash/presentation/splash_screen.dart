@@ -38,7 +38,8 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      // Matches the black canvas of the TSI splash asset.
+      backgroundColor: Colors.black,
       body: Center(
         child: Image.asset(
           'assets/images/splash.png',

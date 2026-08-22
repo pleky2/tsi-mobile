@@ -5,31 +5,46 @@ import 'package:flutter/material.dart';
 /// Dark mode: node-id=92-1730
 
 class AppColors {
-  // Primary
-  static const Color primary500 = Color(0xFFFF6900);
-  static const Color primary600 = Color(0xFFF54900);
+  // Primary — TSI Sports Indonesia brand lime family.
+  //
+  // The logo lime [lime] (#BFE93F) is too light to read as TEXT on a white
+  // background (~1.9:1), so the default accent pair here is a darkened lime
+  // that passes contrast in both light and dark mode. Use [lime] only as a
+  // FILL with [ink] on top — the way the logo itself pairs them.
+  static const Color primary500 = Color(0xFF54800C);
+  static const Color primary600 = Color(0xFF476D0A);
 
-  // Neutral - Light
-  static const Color neutral50 = Color(0xFFFAFAFA);
-  static const Color neutral100 = Color(0xFFF5F5F5);
-  static const Color neutral200 = Color(0xFFE5E5E5);
-  static const Color neutral300 = Color(0xFFD4D4D4);
-  static const Color neutral400 = Color(0xFFA1A1A1);
-  static const Color neutral500 = Color(0xFF737373);
-  static const Color neutral600 = Color(0xFF525252);
+  // Brand lime straight from the logo (fills, hero CTAs, badges).
+  static const Color lime = Color(0xFFBFE93F);
+  static const Color limePressed = Color(0xFFA9D32A);
+
+  // Near-black from the logo — the foreground for anything on [lime].
+  static const Color ink = Color(0xFF0A0A0A);
+
+  // Neutral — monochrome ramp (white → #C0C0C0 → #808080 → #404040 → black),
+  // anchored to the TSI monochrome palette. Light mode stays white-dominant.
+  static const Color neutral50 = Color(0xFFF7F7F7);
+  static const Color neutral100 = Color(0xFFEFEFEF);
+  static const Color neutral200 = Color(0xFFE0E0E0);
+  static const Color neutral300 = Color(0xFFC0C0C0);
+  static const Color neutral400 = Color(0xFFA0A0A0);
+  static const Color neutral500 = Color(0xFF808080);
+  static const Color neutral600 = Color(0xFF606060);
   static const Color neutral700 = Color(0xFF404040);
   static const Color neutral800 = Color(0xFF262626);
-  static const Color neutral900 = Color(0xFF171717);
+  static const Color neutral900 = Color(0xFF0A0A0A);
 
-  // Status
-  static const Color successGreen = Color(0xFF00A63E);
-  static const Color success50 = Color(0xFFF0FDF4);
-  static const Color success500 = Color(0xFF00C950);
-  static const Color success700 = Color(0xFF008236);
+  // Status — folded into the brand lime family: the theme is monochrome plus
+  // a single lime accent, so success states reuse darkened limes that keep
+  // their original foreground pairings readable.
+  static const Color successGreen = Color(0xFF476D0A);
+  static const Color success50 = Color(0xFFF5FAE1);
+  static const Color success500 = Color(0xFFA9D32A);
+  static const Color success700 = Color(0xFF3F610A);
 
-  // Process / Info
-  static const Color process600 = Color(0xFF155DFC);
-  static const Color process700 = Color(0xFF1447E6);
+  // Process / action links — same accent family (dual-mode readable).
+  static const Color process600 = Color(0xFF54800C);
+  static const Color process700 = Color(0xFF476D0A);
 
   // Static
   static const Color white = Color(0xFFFFFFFF);
@@ -221,7 +236,9 @@ class AppTheme {
       fontFamily: 'Roboto',
       scaffoldBackgroundColor: AppColors.neutral900,
       colorScheme: const ColorScheme.dark(
-        primary: AppColors.primary500,
+        // Bright brand lime pops on dark surfaces (Material pairs it with a
+        // dark onPrimary by default).
+        primary: AppColors.lime,
         secondary: AppColors.primary600,
         surface: AppColors.neutral900,
         onSurface: AppColors.neutral200,

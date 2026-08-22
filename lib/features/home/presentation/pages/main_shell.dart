@@ -235,7 +235,7 @@ class MainShellState extends State<MainShell> {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.primary500,
+                        color: AppColors.lime,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -244,7 +244,7 @@ class MainShellState extends State<MainShell> {
                           fontFamily: 'Roboto',
                           fontSize: 12,
                           fontWeight: FontWeight.w400,
-                          color: AppColors.white,
+                          color: AppColors.ink,
                         ),
                       ),
                     ),

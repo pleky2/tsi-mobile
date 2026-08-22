@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../core/currency/currency_cubit.dart';
 import '../../../../core/graphql/graphql_client.dart';
 import '../../../../core/locale/locale_cubit.dart';
@@ -199,10 +198,10 @@ class _LoggedOutView extends StatelessWidget {
   /// Bagisto logo icon + "bagisto" wordmark
   Widget _buildLogo(bool isDark) {
     return Center(
-      child: SvgPicture.asset(
-        'assets/images/bagisto_logo.svg',
-        height: 60,
-        width: 60,
+      child: Image.asset(
+        'assets/images/tsi_logo_mark.png',
+        height: 64,
+        fit: BoxFit.contain,
       ),
     );
   }
@@ -228,8 +227,8 @@ class _LoggedOutView extends StatelessWidget {
                   ).push(MaterialPageRoute(builder: (_) => const SignUpPage()));
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary500,
-                  foregroundColor: AppColors.white,
+                  backgroundColor: AppColors.lime,
+                  foregroundColor: AppColors.ink,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(54),

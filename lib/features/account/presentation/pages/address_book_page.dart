@@ -209,8 +209,8 @@ class AddressBookPage extends StatelessWidget {
                       );
                     },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary500,
-                foregroundColor: AppColors.white,
+                backgroundColor: AppColors.lime,
+                foregroundColor: AppColors.ink,
                 disabledBackgroundColor: AppColors.primary500.withAlpha(128),
                 disabledForegroundColor: AppColors.white.withAlpha(180),
                 elevation: 0,
@@ -277,8 +277,8 @@ class AddressBookPage extends StatelessWidget {
                 context.read<AddressBookBloc>().add(const LoadAddresses());
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary500,
-                foregroundColor: AppColors.white,
+                backgroundColor: AppColors.lime,
+                foregroundColor: AppColors.ink,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),

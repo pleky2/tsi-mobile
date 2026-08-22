@@ -243,8 +243,9 @@ class _ContactUsPageState extends State<ContactUsPage> {
                             onPressed:
                                 state.isSubmitting ? null : _handleSubmit,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary500,
-                              disabledBackgroundColor: AppColors.primary600,
+                              backgroundColor: AppColors.lime,
+                              foregroundColor: AppColors.ink,
+                              disabledBackgroundColor: AppColors.limePressed,
                               padding: const EdgeInsets.symmetric(
                                 vertical: 12,
                               ),

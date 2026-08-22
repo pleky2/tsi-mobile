@@ -198,8 +198,8 @@ class _ShipmentDetailBottomSheetState extends State<ShipmentDetailBottomSheet> {
                               _onTrackPressed(displayShipment);
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary500,
-                              foregroundColor: AppColors.white,
+                              backgroundColor: AppColors.lime,
+                              foregroundColor: AppColors.ink,
                               elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(54),

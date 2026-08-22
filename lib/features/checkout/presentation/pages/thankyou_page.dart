@@ -110,8 +110,8 @@ class ThankyouPage extends StatelessWidget {
                           child: ElevatedButton(
                             onPressed: () => _onViewOrder(context),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary500,
-                              foregroundColor: AppColors.white,
+                              backgroundColor: AppColors.lime,
+                              foregroundColor: AppColors.ink,
                               elevation: 0,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 32,

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_back_button.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -202,8 +201,8 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                         child: ElevatedButton(
                           onPressed: isLoading ? null : _handleSubmit,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary500,
-                            foregroundColor: AppColors.white,
+                            backgroundColor: AppColors.lime,
+                            foregroundColor: AppColors.ink,
                             disabledBackgroundColor: AppColors.primary500
                                 .withValues(alpha: 0.6),
                             elevation: 0,
@@ -263,10 +262,10 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
   Widget _buildLogo(bool isDark) {
     return Center(
-      child: SvgPicture.asset(
-        'assets/images/bagisto_logo.svg',
-        height: 60,
-        width: 60,
+      child: Image.asset(
+        'assets/images/tsi_logo_mark.png',
+        height: 64,
+        fit: BoxFit.contain,
       ),
     );
   }

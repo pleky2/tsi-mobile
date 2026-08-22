@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/theme/app_theme.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../data/models/label_model.dart';
 import '../../data/models/image_recognition_response.dart';
@@ -107,9 +108,9 @@ class LabelSelectionScreen extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.blue.shade50 : Colors.white,
+          color: isSelected ? AppColors.neutral100 : Colors.white,
           border: Border.all(
-            color: isSelected ? Colors.blue : Colors.grey.shade300,
+            color: isSelected ? AppColors.lime : Colors.grey.shade300,
             width: isSelected ? 2 : 1,
           ),
           borderRadius: BorderRadius.circular(12),
@@ -121,14 +122,14 @@ class LabelSelectionScreen extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: isSelected ? Colors.blue : Colors.grey.shade200,
+                color: isSelected ? AppColors.lime : Colors.grey.shade200,
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Center(
                 child: Text(
                   '$index',
                   style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.black,
+                    color: isSelected ? AppColors.ink : Colors.black,
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
                   ),
@@ -147,7 +148,7 @@ class LabelSelectionScreen extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: isSelected ? Colors.blue : Colors.black,
+                      color: isSelected ? AppColors.primary500 : Colors.black,
                     ),
                   ),
                   if (label.description != null) ...[
@@ -175,14 +176,14 @@ class LabelSelectionScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: isSelected ? Colors.blue : Colors.grey.shade700,
+                    color: isSelected ? AppColors.primary500 : Colors.grey.shade700,
                   ),
                 ),
                 const SizedBox(height: 4),
                 if (isSelected)
                   Icon(
                     Icons.check_circle,
-                    color: Colors.blue.shade500,
+                    color: AppColors.primary500,
                     size: 20,
                   ),
               ],
@@ -231,14 +232,14 @@ class LabelSelectionScreen extends StatelessWidget {
                         }
                       : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
+                    backgroundColor: AppColors.lime,
                     disabledBackgroundColor: Colors.grey.shade300,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                   child: const Text(
                     'Search',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: AppColors.ink,
                     ),
                   ),
                 ),

@@ -146,8 +146,8 @@ class CheckoutAddressSelectionSheet extends StatelessWidget {
               child: ElevatedButton(
                 onPressed: onAddNewAddress,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary500,
-                  foregroundColor: AppColors.white,
+                  backgroundColor: AppColors.lime,
+                  foregroundColor: AppColors.ink,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(

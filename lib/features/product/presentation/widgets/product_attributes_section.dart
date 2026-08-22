@@ -178,10 +178,10 @@ class ProductAttributesSection extends StatelessWidget {
     Color textColor;
 
     if (isSelected) {
-      // Figma: bg #FF6900, border #FF6900, text white
-      bgColor = AppColors.primary500;
-      borderColor = AppColors.primary500;
-      textColor = AppColors.white;
+      // TSI brand: lime fill with ink text, like the logo pairing
+      bgColor = AppColors.lime;
+      borderColor = AppColors.lime;
+      textColor = AppColors.ink;
     } else if (isDisabled) {
       // Figma: bg #F5F5F5, border-dashed #D4D4D4, text #A1A1A1
       bgColor = isDark ? AppColors.neutral800 : AppColors.neutral100;

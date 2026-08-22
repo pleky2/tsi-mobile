@@ -525,8 +525,8 @@ class _AddReviewPageState extends State<AddReviewPage> {
         child: ElevatedButton(
           onPressed: isSubmitting ? null : _onSubmit,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary500,
-            foregroundColor: AppColors.white,
+            backgroundColor: AppColors.lime,
+            foregroundColor: AppColors.ink,
             disabledBackgroundColor: AppColors.primary500.withValues(
               alpha: 0.6,
             ),

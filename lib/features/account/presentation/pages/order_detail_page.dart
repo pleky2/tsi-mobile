@@ -137,8 +137,8 @@ class OrderDetailPage extends StatelessWidget {
                       AppNavigator.navigateToCart(context);
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary500,
-                      foregroundColor: AppColors.white,
+                      backgroundColor: AppColors.lime,
+                      foregroundColor: AppColors.ink,
                     ),
                     child: Text(l10n.accountGoToCart),
                   ),
@@ -694,8 +694,8 @@ class _OrderDetailBodyState extends State<_OrderDetailBody> {
                     );
                   },
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary500,
-              foregroundColor: AppColors.white,
+              backgroundColor: AppColors.lime,
+              foregroundColor: AppColors.ink,
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(54),
