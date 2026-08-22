@@ -31,51 +31,15 @@ class RefreshAddresses extends AddressBookEvent {
   List<Object?> get props => []; // completer is not part of equality
 }
 
-/// Set an address as default
+/// Make [address] the default ("alamat utama"). The API wants the full
+/// address re-sent, so the whole object travels with the event.
 class SetDefaultAddress extends AddressBookEvent {
-  final int addressId;
+  final CustomerAddress address;
 
-  final String? firstName;
-  final String? lastName;
-  final String? address;
-  final String? city;
-  final String? state;
-  final String? country;
-  final String? postcode;
-  final String? phone;
-  final String? email;
-
-  final bool useForShipping;
-
-  const SetDefaultAddress({
-    required this.addressId,
-    this.useForShipping = false,
-
-    this.firstName,
-    this.lastName,
-    this.address,
-    this.city,
-    this.state,
-    this.country,
-    this.postcode,
-    this.phone,
-    this.email,
-  });
+  const SetDefaultAddress(this.address);
 
   @override
-  List<Object?> get props => [
-    addressId,
-    firstName,
-    lastName,
-    address,
-    city,
-    state,
-    country,
-    postcode,
-    phone,
-    email,
-    useForShipping,
-  ];
+  List<Object?> get props => [address.numericId, address.id];
 }
 
 /// Delete an address
@@ -88,101 +52,25 @@ class DeleteAddress extends AddressBookEvent {
   List<Object?> get props => [addressId];
 }
 
-/// Create a new address
+/// Create a new address from the form input
 class CreateAddress extends AddressBookEvent {
-  final String firstName;
-  final String lastName;
-  final String address;
-  final String city;
-  final String state;
-  final String country;
-  final String postcode;
-  final String phone;
-  final String? email;
-  final String? companyName;
-  final String? vatId;
-  final bool defaultAddress;
+  final CustomerAddressInput input;
 
-  const CreateAddress({
-    required this.firstName,
-    required this.lastName,
-    required this.address,
-    required this.city,
-    required this.state,
-    required this.country,
-    required this.postcode,
-    required this.phone,
-    this.email,
-    this.companyName,
-    this.vatId,
-    this.defaultAddress = false,
-  });
+  const CreateAddress(this.input);
 
   @override
-  List<Object?> get props => [
-    firstName,
-    lastName,
-    address,
-    city,
-    state,
-    country,
-    postcode,
-    phone,
-    email,
-    companyName,
-    vatId,
-    defaultAddress,
-  ];
+  List<Object?> get props => [input];
 }
 
-/// Update an existing address
+/// Update an existing address from the form input
 class UpdateAddress extends AddressBookEvent {
   final int addressId;
-  final String firstName;
-  final String lastName;
-  final String address;
-  final String city;
-  final String state;
-  final String country;
-  final String postcode;
-  final String phone;
-  final String? email;
-  final String? companyName;
-  final String? vatId;
-  final bool defaultAddress;
+  final CustomerAddressInput input;
 
-  const UpdateAddress({
-    required this.addressId,
-    required this.firstName,
-    required this.lastName,
-    required this.address,
-    required this.city,
-    required this.state,
-    required this.country,
-    required this.postcode,
-    required this.phone,
-    this.email,
-    this.companyName,
-    this.vatId,
-    this.defaultAddress = false,
-  });
+  const UpdateAddress({required this.addressId, required this.input});
 
   @override
-  List<Object?> get props => [
-    addressId,
-    firstName,
-    lastName,
-    address,
-    city,
-    state,
-    country,
-    postcode,
-    phone,
-    email,
-    companyName,
-    vatId,
-    defaultAddress,
-  ];
+  List<Object?> get props => [addressId, input];
 }
 
 // ─── STATES ───
@@ -309,18 +197,7 @@ class AddressBookBloc extends Bloc<AddressBookEvent, AddressBookState> {
     emit(state.copyWith(isPerformingAction: true, actionMessage: null));
 
     try {
-      await repository.setDefaultAddress(
-        addressId: event.addressId,
-        firstName: event.firstName ?? '',
-        lastName: event.lastName ?? '',
-        address: event.address ?? '',
-        city: event.city ?? '',
-        state: event.state ?? '',
-        country: event.country ?? '',
-        postcode: event.postcode ?? '',
-        phone: event.phone ?? '',
-        email: event.email,
-      );
+      await repository.setDefaultAddress(event.address);
 
       final refreshedAddresses = await repository.getCustomerAddresses(
         first: 100,
@@ -334,7 +211,7 @@ class AddressBookBloc extends Bloc<AddressBookEvent, AddressBookState> {
         ),
       );
 
-      debugPrint('✅ Set default address: ${event.addressId}');
+      debugPrint('✅ Set default address: ${event.address.numericId}');
     } catch (e) {
       debugPrint('❌ Set default error: $e');
       emit(
@@ -399,22 +276,15 @@ class AddressBookBloc extends Bloc<AddressBookEvent, AddressBookState> {
     emit(state.copyWith(isPerformingAction: true, actionMessage: null));
 
     try {
-      final newAddress = await repository.createAddress(
-        firstName: event.firstName,
-        lastName: event.lastName,
-        address: event.address,
-        city: event.city,
-        state: event.state,
-        country: event.country,
-        postcode: event.postcode,
-        phone: event.phone,
-        email: event.email,
-        companyName: event.companyName,
-        vatId: event.vatId,
-        defaultAddress: event.defaultAddress,
-      );
+      final newAddress = await repository.createAddress(event.input);
 
-      final updatedAddresses = [...state.addresses, newAddress];
+      // A new default demotes the others locally too, so the list is right
+      // even before the refresh the page triggers on return.
+      final updatedAddresses = [
+        for (final existing in state.addresses)
+          newAddress.isDefault ? existing.copyWith(isDefault: false) : existing,
+        newAddress,
+      ];
 
       emit(
         state.copyWith(
@@ -452,18 +322,7 @@ class AddressBookBloc extends Bloc<AddressBookEvent, AddressBookState> {
     try {
       final updatedAddress = await repository.updateAddress(
         addressId: event.addressId,
-        firstName: event.firstName,
-        lastName: event.lastName,
-        address: event.address,
-        city: event.city,
-        state: event.state,
-        country: event.country,
-        postcode: event.postcode,
-        phone: event.phone,
-        email: event.email,
-        companyName: event.companyName,
-        vatId: event.vatId,
-        defaultAddress: event.defaultAddress,
+        input: event.input,
       );
 
       // Replace the old address in the local list
@@ -471,7 +330,9 @@ class AddressBookBloc extends Bloc<AddressBookEvent, AddressBookState> {
         if (addr.numericId == event.addressId || addr.id == updatedAddress.id) {
           return updatedAddress;
         }
-        return addr;
+        return updatedAddress.isDefault
+            ? addr.copyWith(isDefault: false)
+            : addr;
       }).toList();
 
       emit(

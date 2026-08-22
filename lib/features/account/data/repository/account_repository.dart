@@ -10,6 +10,11 @@ void _logAccountApiMessage(String message) {
   print(message);
 }
 
+/// Builds the `createAddUpdateCustomerAddressInput` map.
+///
+/// `label`, `district` and `subDistrict` are the Indonesian address extension
+/// (see `AccountQueries.createAddUpdateCustomerAddress`); they are only sent
+/// when non-empty so a stock server that lacks them is not broken by nulls.
 Map<String, dynamic> buildCustomerAddressMutationInput({
   int? addressId,
   required String firstName,
@@ -21,6 +26,10 @@ Map<String, dynamic> buildCustomerAddressMutationInput({
   required String postcode,
   required String phone,
   String? email,
+  String? address2,
+  String? label,
+  String? district,
+  String? subDistrict,
   bool defaultAddress = false,
 }) {
   final input = <String, dynamic>{
@@ -43,7 +52,42 @@ Map<String, dynamic> buildCustomerAddressMutationInput({
     input['email'] = email;
   }
 
+  void putIfPresent(String key, String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isNotEmpty) input[key] = text;
+  }
+
+  putIfPresent('address2', address2);
+  putIfPresent('label', label);
+  putIfPresent('district', district);
+  putIfPresent('subDistrict', subDistrict);
+
   return input;
+}
+
+/// The full payload for [CustomerAddressInput]; `addressId` switches the
+/// shared mutation from create to update.
+Map<String, dynamic> buildCustomerAddressInputPayload(
+  CustomerAddressInput input, {
+  int? addressId,
+}) {
+  return buildCustomerAddressMutationInput(
+    addressId: addressId,
+    firstName: input.firstName,
+    lastName: input.lastName,
+    address: input.address,
+    address2: input.notes,
+    city: input.city,
+    state: input.state,
+    country: input.country,
+    postcode: input.postcode,
+    phone: input.phone,
+    email: input.email,
+    label: input.label,
+    district: input.district,
+    subDistrict: input.subDistrict,
+    defaultAddress: input.defaultAddress,
+  );
 }
 
 Map<String, dynamic> buildSetDefaultCustomerAddressMutationInput({
@@ -60,6 +104,9 @@ Map<String, dynamic> buildSetDefaultCustomerAddressMutationInput({
     postcode: address.zipCode,
     phone: address.phone ?? '',
     email: address.email,
+    label: address.label,
+    district: address.district,
+    subDistrict: address.subDistrict,
     defaultAddress: true,
   );
 }
@@ -465,35 +512,17 @@ class AccountRepository {
   }
 
   /// Set an address as the default address.
-  /// Uses createAddUpdateCustomerAddress mutation with addressId and defaultAddress: true.
-  /// Requires the full address data to be passed.
-  Future<CustomerAddress> setDefaultAddress({
-    required int addressId,
-    required String firstName,
-    required String lastName,
-    required String address,
-    required String city,
-    required String state,
-    required String country,
-    required String postcode,
-    required String phone,
-    String? email,
-  }) async {
+  /// Uses createAddUpdateCustomerAddress mutation with addressId and
+  /// defaultAddress: true — the API needs the full address data, so the
+  /// whole [address] is re-sent.
+  Future<CustomerAddress> setDefaultAddress(CustomerAddress address) async {
+    final addressId = address.numericId;
+    if (addressId == null || addressId <= 0) {
+      throw AccountException('Address has no id');
+    }
     debugPrint('📍 AccountRepo.setDefaultAddress (addressId=$addressId)');
 
-    final input = buildCustomerAddressMutationInput(
-      addressId: addressId,
-      firstName: firstName,
-      lastName: lastName,
-      address: address,
-      city: city,
-      state: state,
-      country: country,
-      postcode: postcode,
-      phone: phone,
-      email: email,
-      defaultAddress: true,
-    );
+    final input = buildSetDefaultCustomerAddressMutationInput(address: address);
 
     final result = await client.mutate(
       MutationOptions(
@@ -542,97 +571,35 @@ class AccountRepository {
   }
 
   /// Add a new customer address via createAddUpdateCustomerAddress mutation.
-  /// Schema introspection: createAddUpdateCustomerAddressInput fields:
-  ///   firstName, lastName, email, phone, address1, address2,
-  ///   country, state, city, postcode, defaultAddress
-  Future<CustomerAddress> createAddress({
-    required String firstName,
-    required String lastName,
-    required String address,
-    required String city,
-    required String state,
-    required String country,
-    required String postcode,
-    required String phone,
-    String? email,
-    String? companyName,
-    String? vatId,
-    bool defaultAddress = false,
-  }) async {
+  ///
+  /// Note: companyName and vatId are NOT supported by
+  /// createAddUpdateCustomerAddressInput on this server, so they are never sent.
+  Future<CustomerAddress> createAddress(CustomerAddressInput input) async {
     debugPrint('📍 AccountRepo.createAddress');
-
-    final input = buildCustomerAddressMutationInput(
-      firstName: firstName,
-      lastName: lastName,
-      address: address,
-      city: city,
-      state: state,
-      country: country,
-      postcode: postcode,
-      phone: phone,
-      email: email,
-      defaultAddress: defaultAddress,
+    return _submitAddress(
+      buildCustomerAddressInputPayload(input),
+      failureMessage: 'Failed to create address',
     );
-    // Note: companyName and vatId are NOT supported by
-    // createAddUpdateCustomerAddressInput on this server.
-
-    final result = await client.mutate(
-      MutationOptions(
-        document: gql(AccountQueries.createAddUpdateCustomerAddress),
-        variables: {'input': input},
-      ),
-    );
-
-    if (result.hasException) {
-      final message = _extractErrorMessage(result.exception!);
-      debugPrint('📍 AccountRepo.createAddress — error: $message');
-      throw AccountException(message);
-    }
-
-    final data = result
-        .data?['createAddUpdateCustomerAddress']?['addUpdateCustomerAddress'];
-    if (data == null) {
-      throw AccountException('Failed to create address');
-    }
-
-    debugPrint('📍 AccountRepo.createAddress — success');
-    return CustomerAddress.fromJson(data as Map<String, dynamic>);
   }
 
-  /// Update an existing customer address via createAddUpdateCustomerAddress mutation.
-  /// The `addressId` (Int) tells the API which address to update.
+  /// Update an existing customer address via createAddUpdateCustomerAddress
+  /// mutation. The `addressId` (Int) tells the API which address to update.
   /// API: https://api-docs.bagisto.com/api/graphql-api/shop/mutations/update-customer-address.html
   Future<CustomerAddress> updateAddress({
     required int addressId,
-    required String firstName,
-    required String lastName,
-    required String address,
-    required String city,
-    required String state,
-    required String country,
-    required String postcode,
-    required String phone,
-    String? email,
-    String? companyName,
-    String? vatId,
-    bool defaultAddress = false,
+    required CustomerAddressInput input,
   }) async {
     debugPrint('📍 AccountRepo.updateAddress (addressId=$addressId)');
-
-    final input = buildCustomerAddressMutationInput(
-      addressId: addressId,
-      firstName: firstName,
-      lastName: lastName,
-      address: address,
-      city: city,
-      state: state,
-      country: country,
-      postcode: postcode,
-      phone: phone,
-      email: email,
-      defaultAddress: defaultAddress,
+    return _submitAddress(
+      buildCustomerAddressInputPayload(input, addressId: addressId),
+      failureMessage: 'Failed to update address',
     );
+  }
 
+  Future<CustomerAddress> _submitAddress(
+    Map<String, dynamic> input, {
+    required String failureMessage,
+  }) async {
     final result = await client.mutate(
       MutationOptions(
         document: gql(AccountQueries.createAddUpdateCustomerAddress),
@@ -642,17 +609,17 @@ class AccountRepository {
 
     if (result.hasException) {
       final message = _extractErrorMessage(result.exception!);
-      debugPrint('📍 AccountRepo.updateAddress — error: $message');
+      debugPrint('📍 AccountRepo address mutation — error: $message');
       throw AccountException(message);
     }
 
     final data = result
         .data?['createAddUpdateCustomerAddress']?['addUpdateCustomerAddress'];
     if (data == null) {
-      throw AccountException('Failed to update address');
+      throw AccountException(failureMessage);
     }
 
-    debugPrint('📍 AccountRepo.updateAddress — success');
+    debugPrint('📍 AccountRepo address mutation — success');
     return CustomerAddress.fromJson(data as Map<String, dynamic>);
   }
 
@@ -792,72 +759,40 @@ class AccountRepository {
     debugPrint('🗑️ AccountRepo.deleteCustomerAccount — success');
   }
 
-  /// Fetch list of available countries (cursor-paginated).
-  /// Uses FetchPolicy.cacheFirst — countries rarely change.
-  Future<List<Country>> getCountries() async {
-    debugPrint('🌍 AccountRepo.getCountries');
-
+  /// Fetch one level of the Indonesian region hierarchy (custom extension,
+  /// see `AccountQueries.getIndonesiaRegions`). [parentId] is the id of the
+  /// region one level up; omit it for provinces.
+  Future<List<IndonesiaRegion>> getIndonesiaRegions({
+    required IndonesiaRegionLevel level,
+    int? parentId,
+  }) async {
+    debugPrint(
+      '🗺️ AccountRepo.getIndonesiaRegions (${level.graphqlValue}, parent=$parentId)',
+    );
     final result = await client.query(
       QueryOptions(
-        document: gql(AccountQueries.getCountries),
-        variables: const {'first': 260},
+        document: gql(AccountQueries.getIndonesiaRegions),
+        variables: {
+          'level': level.graphqlValue,
+          if (parentId != null) 'parentId': parentId,
+        },
         fetchPolicy: FetchPolicy.cacheFirst,
       ),
     );
 
     if (result.hasException) {
       final message = _extractErrorMessage(result.exception!);
-      debugPrint('🌍 AccountRepo.getCountries — error: $message');
+      debugPrint('🗺️ AccountRepo.getIndonesiaRegions — error: $message');
       throw AccountException(message);
     }
 
-    // Cursor-paginated: countries → edges → [ { node: { ... } } ]
-    final edges = result.data?['countries']?['edges'] as List<dynamic>? ?? [];
-    final countries = edges.map<Country>((edge) {
-      final node = (edge as Map<String, dynamic>)['node'] ?? edge;
-      return Country.fromJson(node as Map<String, dynamic>);
-    }).toList();
-    countries.sort((a, b) => a.name.compareTo(b.name));
-
-    debugPrint('🌍 AccountRepo.getCountries — got ${countries.length}');
-    return countries;
+    final rows = result.data?['indonesiaRegions'] as List? ?? const [];
+    return rows
+        .whereType<Map<String, dynamic>>()
+        .map(IndonesiaRegion.fromJson)
+        .where((region) => region.name.isNotEmpty)
+        .toList();
   }
-
-  /// Fetch states/provinces for a given country using its numeric _id.
-  /// Uses FetchPolicy.cacheFirst — states rarely change.
-  Future<List<CountryState>> getCountryStates({required int countryId}) async {
-    debugPrint('🏛️ AccountRepo.getCountryStates (countryId=$countryId)');
-
-    final result = await client.query(
-      QueryOptions(
-        document: gql(AccountQueries.getCountryStates),
-        variables: {'countryId': countryId, 'first': 200},
-        fetchPolicy: FetchPolicy.cacheFirst,
-      ),
-    );
-
-    if (result.hasException) {
-      final message = _extractErrorMessage(result.exception!);
-      debugPrint('🏛️ AccountRepo.getCountryStates — error: $message');
-      throw AccountException(message);
-    }
-
-    // Cursor-paginated: countryStates → edges → [ { node: { ... } } ]
-    final edges =
-        result.data?['countryStates']?['edges'] as List<dynamic>? ?? [];
-    final states = edges.map<CountryState>((edge) {
-      final node = (edge as Map<String, dynamic>)['node'] ?? edge;
-      return CountryState.fromJson(node as Map<String, dynamic>);
-    }).toList();
-    states.sort((a, b) => a.name.compareTo(b.name));
-
-    debugPrint('🏛️ AccountRepo.getCountryStates — got ${states.length}');
-    return states;
-  }
-
-  // ──────────────────────────────────────────────
-  // Compare Items
-  // ──────────────────────────────────────────────
 
   /// Fetch compare items (cursor-paginated).
   Future<({List<CompareItem> items, int totalCount})> getCompareItems({

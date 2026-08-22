@@ -350,7 +350,17 @@ MockAddress _addressFromInput(Map<String, dynamic> input) {
     postcode: '${input['postcode'] ?? ''}',
     phone: '${input['phone'] ?? ''}',
     isDefault: input['defaultAddress'] as bool? ?? false,
+    // Indonesian extension fields (custom backend, not stock Bagisto).
+    label: _optionalText(input['label']),
+    district: _optionalText(input['district']),
+    subDistrict: _optionalText(input['subDistrict']),
   );
+}
+
+String? _optionalText(dynamic value) {
+  if (value == null) return null;
+  final text = value.toString().trim();
+  return text.isEmpty ? null : text;
 }
 
 final Map<String, MockResolver> accountResolvers = {

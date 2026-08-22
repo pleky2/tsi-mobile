@@ -1769,4 +1769,104 @@ class AppLocalizationsDe extends AppLocalizations {
   String accountShippedQtyValue(int qty) {
     return 'Versendete Menge : $qty';
   }
+
+  @override
+  String get addressLabel => 'Address label';
+
+  @override
+  String get addressLabelHome => 'Home';
+
+  @override
+  String get addressLabelOffice => 'Office';
+
+  @override
+  String get addressLabelOther => 'Other';
+
+  @override
+  String get addressLabelOtherHint => 'e.g. Parents\' house';
+
+  @override
+  String get addressLabelRequired => 'Choose or enter an address label';
+
+  @override
+  String get addressRecipientName => 'Recipient name';
+
+  @override
+  String get addressRecipientNameRequired => 'Recipient name is required';
+
+  @override
+  String get addressPhone => 'Mobile number';
+
+  @override
+  String get addressPhoneHint => '08xxxxxxxxxx';
+
+  @override
+  String get addressPhoneInvalid =>
+      'Enter a valid Indonesian mobile number (08… or +62…)';
+
+  @override
+  String get addressProvince => 'Province';
+
+  @override
+  String get addressCity => 'City / Regency';
+
+  @override
+  String get addressDistrict => 'District';
+
+  @override
+  String get addressSubDistrict => 'Sub-district / Village';
+
+  @override
+  String get addressSelectProvince => 'Select province';
+
+  @override
+  String get addressSelectCity => 'Select city / regency';
+
+  @override
+  String get addressSelectDistrict => 'Select district';
+
+  @override
+  String get addressSelectSubDistrict => 'Select sub-district';
+
+  @override
+  String addressRegionRequired(String region) {
+    return 'Please select $region';
+  }
+
+  @override
+  String get addressRegionsFailedToLoad => 'Couldn\'t load regions';
+
+  @override
+  String get addressPostcode => 'Postcode';
+
+  @override
+  String get addressPostcodeInvalid => 'Postcode must be 5 digits';
+
+  @override
+  String get addressFullAddress => 'Full address';
+
+  @override
+  String get addressFullAddressHint =>
+      'Street name, house number, RT/RW, building';
+
+  @override
+  String get addressFullAddressRequired => 'Full address is required';
+
+  @override
+  String get addressNotes => 'Notes for courier (optional)';
+
+  @override
+  String get addressNotesHint => 'e.g. next to the minimarket, blue gate';
+
+  @override
+  String get addressSetAsPrimary => 'Set as default address';
+
+  @override
+  String get addressAdd => 'Add Address';
+
+  @override
+  String get addressSave => 'Save Address';
+
+  @override
+  String get addressSelectSaved => 'Select address';
 }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:bagisto_flutter/core/graphql/graphql_client.dart';
 import 'package:bagisto_flutter/core/mock/mock_link.dart';
 import 'package:bagisto_flutter/core/mock/mock_store.dart';
+import 'package:bagisto_flutter/features/account/data/models/account_models.dart';
 import 'package:bagisto_flutter/features/account/data/repository/account_repository.dart';
 import 'package:bagisto_flutter/features/auth/data/repository/auth_repository.dart';
 import 'package:bagisto_flutter/features/cart/data/repository/cart_repository.dart';
@@ -332,6 +333,112 @@ void main() {
     // The cart is emptied and the order shows up in history.
     expect((await cart.getCart()).items, isEmpty);
     expect(MockStore.instance.orders.first.incrementId, incrementId);
+  });
+
+  test('address book CRUD keeps the Indonesian extension and regions cascade',
+      () async {
+    MockStore.instance.resetSession();
+    final auth = AuthRepository(client: GraphQLClientProvider.client.value);
+    final login = await auth.login(
+      email: 'demo.user@example.com',
+      password: 'ExamplePass123!',
+    );
+    final account = AccountRepository(
+      client: GraphQLClientProvider.authenticatedClient(login.token!).value,
+    );
+
+    // Seeded addresses are Indonesian and carry the extension fields.
+    final seeded = await account.getCustomerAddresses();
+    expect(seeded, hasLength(2));
+    final home = seeded.firstWhere((a) => a.isDefault);
+    expect(home.label, 'Rumah');
+    expect(home.district, 'Kebayoran Baru');
+    expect(home.subDistrict, 'Senayan');
+    expect(home.city, 'Jakarta Selatan');
+    expect(home.country, 'ID');
+
+    // Region hierarchy: provinces have codes, kelurahan carry postcodes.
+    final provinces =
+        await account.getIndonesiaRegions(level: IndonesiaRegionLevel.province);
+    expect(provinces.map((p) => p.code), contains('JK'));
+    final jakarta = provinces.firstWhere((p) => p.code == 'JK');
+    final cities = await account.getIndonesiaRegions(
+      level: IndonesiaRegionLevel.city,
+      parentId: jakarta.id,
+    );
+    expect(cities.map((c) => c.name), contains('Jakarta Selatan'));
+    final districts = await account.getIndonesiaRegions(
+      level: IndonesiaRegionLevel.district,
+      parentId: cities.firstWhere((c) => c.name == 'Jakarta Selatan').id,
+    );
+    final subDistricts = await account.getIndonesiaRegions(
+      level: IndonesiaRegionLevel.subDistrict,
+      parentId: districts.first.id,
+    );
+    expect(subDistricts, isNotEmpty);
+    expect(subDistricts.first.postcode, isNotNull);
+
+    // Create → update → set default → delete round-trips the extension.
+    final created = await account.createAddress(
+      CustomerAddressInput(
+        firstName: 'Siti',
+        lastName: '-',
+        phone: '081299988877',
+        label: 'Rumah Ortu',
+        state: jakarta.stateValue,
+        city: 'Jakarta Selatan',
+        district: districts.first.name,
+        subDistrict: subDistricts.first.name,
+        postcode: subDistricts.first.postcode!,
+        address: 'Jl. Mawar No. 9',
+        notes: 'Rumah cat putih',
+      ),
+    );
+    expect(created.numericId, isNotNull);
+    expect(created.label, 'Rumah Ortu');
+    expect(created.recipientName, 'Siti');
+
+    final updated = await account.updateAddress(
+      addressId: created.numericId!,
+      input: const CustomerAddressInput(
+        firstName: 'Siti',
+        lastName: 'Aminah',
+        phone: '081299988877',
+        label: 'Kantor',
+        state: 'JK',
+        city: 'Jakarta Selatan',
+        district: 'Kebayoran Baru',
+        subDistrict: 'Senayan',
+        postcode: '12190',
+        address: 'Jl. Mawar No. 9',
+      ),
+    );
+    expect(updated.label, 'Kantor');
+    expect(updated.recipientName, 'Siti Aminah');
+
+    await account.setDefaultAddress(updated);
+    final afterDefault = await account.getCustomerAddresses();
+    expect(afterDefault.where((a) => a.isDefault).single.numericId,
+        created.numericId);
+
+    await account.deleteAddress(addressId: created.numericId!);
+    expect(await account.getCustomerAddresses(), hasLength(2));
+
+    // Saved addresses reach checkout with the extension intact.
+    final checkout = CheckoutRepository(
+      client: GraphQLClientProvider.client.value,
+      initialToken: login.token,
+    );
+    final checkoutAddresses = await checkout.getCustomerAddresses();
+    final checkoutHome = checkoutAddresses.firstWhere((a) => a.label == 'Rumah');
+    expect(checkoutHome.label, 'Rumah');
+    expect(checkoutHome.district, 'Kebayoran Baru');
+    final input = checkoutHome.toBillingInput();
+    expect(input['billingLabel'], 'Rumah');
+    expect(input['billingSubDistrict'], 'Senayan');
+    final saved = await checkout.saveCheckoutAddress(input);
+    expect(saved.success, isTrue);
+    expect(MockStore.instance.checkoutBillingAddress?.label, 'Rumah');
   });
 
   test('the resolver table covers every operation the app issues', () {

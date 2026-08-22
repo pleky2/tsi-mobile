@@ -59,6 +59,16 @@ Map<String, dynamic> _buildCustomerAddressBookInput(
     input['email'] = email;
   }
 
+  // Indonesian extension fields travel along when present.
+  for (final pair in const {
+    'Label': 'label',
+    'District': 'district',
+    'SubDistrict': 'subDistrict',
+  }.entries) {
+    final value = _checkoutInputValue(checkoutInput, '$prefix${pair.key}');
+    if (value.isNotEmpty) input[pair.value] = value;
+  }
+
   return input;
 }
 
@@ -353,6 +363,10 @@ class CheckoutRepository {
         phone: node['phone']?.toString(),
         defaultAddress: node['defaultAddress'] == true,
         useForShipping: node['useForShipping'] == true,
+        // Indonesian extension fields (custom backend, not stock Bagisto).
+        label: node['label']?.toString(),
+        district: node['district']?.toString(),
+        subDistrict: node['subDistrict']?.toString(),
       );
     }).toList();
   }

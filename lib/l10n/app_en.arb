@@ -780,5 +780,44 @@
         "type": "int"
       }
     }
-  }
+  },
+  "addressLabel": "Address label",
+  "addressLabelHome": "Home",
+  "addressLabelOffice": "Office",
+  "addressLabelOther": "Other",
+  "addressLabelOtherHint": "e.g. Parents' house",
+  "addressLabelRequired": "Choose or enter an address label",
+  "addressRecipientName": "Recipient name",
+  "addressRecipientNameRequired": "Recipient name is required",
+  "addressPhone": "Mobile number",
+  "addressPhoneHint": "08xxxxxxxxxx",
+  "addressPhoneInvalid": "Enter a valid Indonesian mobile number (08… or +62…)",
+  "addressProvince": "Province",
+  "addressCity": "City / Regency",
+  "addressDistrict": "District",
+  "addressSubDistrict": "Sub-district / Village",
+  "addressSelectProvince": "Select province",
+  "addressSelectCity": "Select city / regency",
+  "addressSelectDistrict": "Select district",
+  "addressSelectSubDistrict": "Select sub-district",
+  "addressRegionRequired": "Please select {region}",
+  "@addressRegionRequired": {
+    "placeholders": {
+      "region": {
+        "type": "String"
+      }
+    }
+  },
+  "addressRegionsFailedToLoad": "Couldn't load regions",
+  "addressPostcode": "Postcode",
+  "addressPostcodeInvalid": "Postcode must be 5 digits",
+  "addressFullAddress": "Full address",
+  "addressFullAddressHint": "Street name, house number, RT/RW, building",
+  "addressFullAddressRequired": "Full address is required",
+  "addressNotes": "Notes for courier (optional)",
+  "addressNotesHint": "e.g. next to the minimarket, blue gate",
+  "addressSetAsPrimary": "Set as default address",
+  "addressAdd": "Add Address",
+  "addressSave": "Save Address",
+  "addressSelectSaved": "Select address"
 }

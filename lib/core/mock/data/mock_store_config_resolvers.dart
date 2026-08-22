@@ -1,4 +1,5 @@
 import '../mock_link.dart';
+import 'mock_indonesia_regions.dart';
 
 /// Locales the mock channel advertises. Codes match `AppLocalizations
 /// .supportedLocales` so the language picker resolves them.
@@ -253,5 +254,22 @@ final Map<String, MockResolver> storeConfigResolvers = {
     final countryId = request.intVariable('countryId');
     final states = mockStatesByCountryId[countryId] ?? const [];
     return {'countryStates': mockConnection(states)};
+  },
+
+  // Indonesian region hierarchy — custom extension, see
+  // AccountQueries.getIndonesiaRegions. Plain list, no connection wrapper.
+  'indonesiaRegions': (request) {
+    final level = request.variable<String>('level');
+    if (!isMockIndonesiaRegionLevel(level)) {
+      throw StateError(
+        'indonesiaRegions: unknown level "$level" — expected one of '
+        'PROVINCE, CITY, DISTRICT, SUB_DISTRICT',
+      );
+    }
+    final parentId = request.intVariable('parentId');
+    if (level != 'PROVINCE' && parentId == null) {
+      throw StateError('indonesiaRegions: parentId is required for $level');
+    }
+    return {'indonesiaRegions': mockIndonesiaRegions(level!, parentId)};
   },
 };

@@ -105,6 +105,7 @@ Map<String, dynamic> buildSavedCheckoutAddressInput({
       'shippingState': shippingAddress.state ?? '',
       'shippingPostcode': shippingAddress.postcode ?? '',
       'shippingPhoneNumber': shippingAddress.phone ?? '',
+      ...shippingAddress.extensionInput(prefix: 'shipping'),
     });
   }
 
@@ -127,5 +128,8 @@ CheckoutAddress buildCheckoutAddressFromInput({
     country: input['${prefix}Country']?.toString(),
     postcode: input['${prefix}Postcode']?.toString(),
     phone: input['${prefix}PhoneNumber']?.toString(),
+    label: input['${prefix}Label']?.toString(),
+    district: input['${prefix}District']?.toString(),
+    subDistrict: input['${prefix}SubDistrict']?.toString(),
   );
 }

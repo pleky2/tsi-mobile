@@ -54,6 +54,9 @@ class AccountQueries {
             createdAt
             updatedAt
             name
+            label
+            district
+            subDistrict
           }
         }
         pageInfo {
@@ -168,6 +171,9 @@ class AccountQueries {
           city
           postcode
           defaultAddress
+          label
+          district
+          subDistrict
         }
       }
     }
@@ -195,6 +201,12 @@ class AccountQueries {
   ///           companyName, vatId, defaultAddress (Boolean)
   ///   Note: the input has no useForShipping — that field belongs to
   ///   createCheckoutAddressInput, not to the customer address book.
+  ///
+  /// ⚠️ Custom extension — `label`, `district` and `subDistrict` are NOT part
+  /// of the stock Bagisto Shop API. They carry the Indonesian address label
+  /// ("Rumah"/"Kantor"/…), kecamatan and kelurahan; provinsi and kota use the
+  /// stock `state` / `city` fields. The backend adds them to
+  /// createAddUpdateCustomerAddressInput and to the address types.
   static const String createAddUpdateCustomerAddress = r'''
     mutation createAddUpdateCustomerAddress($input: createAddUpdateCustomerAddressInput!) {
       createAddUpdateCustomerAddress(input: $input) {
@@ -212,6 +224,9 @@ class AccountQueries {
           city
           postcode
           defaultAddress
+          label
+          district
+          subDistrict
         }
       }
     }
@@ -270,42 +285,28 @@ class AccountQueries {
     }
   ''';
 
-  /// Get available countries for address form (cursor-paginated).
-  /// Bagisto API: countries(first: Int, after: String)
-  /// Returns: CountryCursorConnection { edges { node { ... } } }
-  /// We request first=260 to get all countries in one call.
-  static const String getCountries = r'''
-    query countries($first: Int) {
-      countries(first: $first) {
-        edges {
-          node {
-            id
-            _id
-            code
-            name
-          }
-        }
-      }
-    }
-  ''';
-
-  /// Get states/provinces for a specific country (cursor-paginated).
-  /// Bagisto API: countryStates(countryId: Int!, first: Int)
-  /// Returns: CountryStateCursorConnection { edges { node { ... } } }
-  /// We request first=200 to get all states in one call.
-  static const String getCountryStates = r'''
-    query countryStates($countryId: Int!, $first: Int) {
-      countryStates(countryId: $countryId, first: $first) {
-        edges {
-          node {
-            id
-            _id
-            code
-            defaultName
-            countryId
-            countryCode
-          }
-        }
+  /// Indonesian region hierarchy for the address form.
+  ///
+  /// ⚠️ Custom extension — NOT part of the stock Bagisto Shop API. Bagisto
+  /// has no data below province level (and may not seed Indonesian
+  /// provinces at all), so the backend serves the hierarchy itself:
+  ///
+  ///   enum RegionLevel { PROVINCE CITY DISTRICT SUB_DISTRICT }
+  ///   indonesiaRegions(level: RegionLevel!, parentId: Int): [IndonesiaRegion!]!
+  ///   type IndonesiaRegion { id: Int! name: String! code: String postcode: String }
+  ///
+  /// `parentId` is omitted for PROVINCE and required below it. `code` is only
+  /// set for provinces that exist in Bagisto's `country_states` (the app then
+  /// sends it as `state`); `postcode` is only set at SUB_DISTRICT and pre-fills
+  /// the postcode field. A plain list — the largest level (kota under one
+  /// provinsi) is under a hundred rows.
+  static const String getIndonesiaRegions = r'''
+    query indonesiaRegions($level: RegionLevel!, $parentId: Int) {
+      indonesiaRegions(level: $level, parentId: $parentId) {
+        id
+        name
+        code
+        postcode
       }
     }
   ''';

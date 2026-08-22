@@ -204,6 +204,13 @@ class CustomerAddress {
   final String? addressType;
   final String? createdAt;
 
+  /// Indonesian address extension (custom backend fields, not stock Bagisto):
+  /// a user-facing label ("Rumah", "Kantor", ...), kecamatan and kelurahan.
+  /// Provinsi and kota travel in the stock `state` / `city` fields.
+  final String? label;
+  final String? district;
+  final String? subDistrict;
+
   const CustomerAddress({
     this.id,
     this.numericId,
@@ -222,6 +229,9 @@ class CustomerAddress {
     this.useForShipping = false,
     this.addressType,
     this.createdAt,
+    this.label,
+    this.district,
+    this.subDistrict,
   });
 
   factory CustomerAddress.fromJson(Map<String, dynamic> json) {
@@ -268,8 +278,16 @@ class CustomerAddress {
       ),
       addressType: json['addressType']?.toString(),
       createdAt: json['createdAt']?.toString(),
+      label: nullableTrimmedString(json['label']),
+      district: nullableTrimmedString(json['district']),
+      subDistrict: nullableTrimmedString(json['subDistrict']),
     );
   }
+
+  /// The recipient as entered in the single "Nama penerima" field: the
+  /// Bagisto-required last name is re-joined, and the `-` placeholder a
+  /// one-word name gets on save is hidden again.
+  String get recipientName => joinRecipientName(firstName, lastName);
 
   String get fullName {
     final name = '$firstName $lastName'.trim();
@@ -279,12 +297,19 @@ class CustomerAddress {
     return name;
   }
 
+  /// One-line address: street, kelurahan, kecamatan, kota, provinsi,
+  /// postcode. The country is only appended when it is not Indonesia — the
+  /// storefront is domestic, so "ID" on every card would be noise.
   String get formattedAddress {
     final parts = <String>[];
     if (address.isNotEmpty) parts.add(address);
+    if ((subDistrict ?? '').isNotEmpty) parts.add(subDistrict!);
+    if ((district ?? '').isNotEmpty) parts.add(district!);
     if (city.isNotEmpty) parts.add(city);
     if (state.isNotEmpty) parts.add(state);
-    if (country.isNotEmpty) parts.add(country);
+    if (country.isNotEmpty && country.toUpperCase() != 'ID') {
+      parts.add(country);
+    }
     if (zipCode.isNotEmpty) parts.add(zipCode);
     return parts.join(', ');
   }
@@ -308,6 +333,9 @@ class CustomerAddress {
     bool? useForShipping,
     String? addressType,
     String? createdAt,
+    String? label,
+    String? district,
+    String? subDistrict,
   }) {
     return CustomerAddress(
       id: id ?? this.id,
@@ -327,8 +355,150 @@ class CustomerAddress {
       useForShipping: useForShipping ?? this.useForShipping,
       addressType: addressType ?? this.addressType,
       createdAt: createdAt ?? this.createdAt,
+      label: label ?? this.label,
+      district: district ?? this.district,
+      subDistrict: subDistrict ?? this.subDistrict,
     );
   }
+}
+
+// ─── Address form input ───
+
+/// Everything the address form collects, in the shape the
+/// `createAddUpdateCustomerAddress` mutation wants. Built by the Indonesian
+/// add/edit form; the repository turns it into the mutation input.
+class CustomerAddressInput extends Equatable {
+  final String firstName;
+  final String lastName;
+  final String phone;
+  final String address;
+  final String? notes;
+  final String? label;
+  final String state;
+  final String city;
+  final String? district;
+  final String? subDistrict;
+  final String postcode;
+  final String country;
+  final String? email;
+  final bool defaultAddress;
+
+  const CustomerAddressInput({
+    required this.firstName,
+    required this.lastName,
+    required this.phone,
+    required this.address,
+    required this.state,
+    required this.city,
+    required this.postcode,
+    this.notes,
+    this.label,
+    this.district,
+    this.subDistrict,
+    this.country = 'ID',
+    this.email,
+    this.defaultAddress = false,
+  });
+
+  @override
+  List<Object?> get props => [
+    firstName,
+    lastName,
+    phone,
+    address,
+    notes,
+    label,
+    state,
+    city,
+    district,
+    subDistrict,
+    postcode,
+    country,
+    email,
+    defaultAddress,
+  ];
+}
+
+/// Splits a single "Nama penerima" field into the first/last name pair
+/// Bagisto requires. The last word becomes the last name; a one-word name
+/// gets `-` as its last name so the required field is never empty.
+({String firstName, String lastName}) splitRecipientName(String fullName) {
+  final words = fullName.trim().split(RegExp(r'\s+'))
+    ..removeWhere((w) => w.isEmpty);
+  if (words.isEmpty) return (firstName: '', lastName: '-');
+  if (words.length == 1) return (firstName: words.first, lastName: '-');
+  return (
+    firstName: words.sublist(0, words.length - 1).join(' '),
+    lastName: words.last,
+  );
+}
+
+/// Inverse of [splitRecipientName]: hides the `-` placeholder again.
+String joinRecipientName(String firstName, String lastName) {
+  final last = lastName.trim();
+  if (last.isEmpty || last == '-') return firstName.trim();
+  return '${firstName.trim()} $last'.trim();
+}
+
+/// `null` for null, empty or whitespace-only values; the trimmed text otherwise.
+String? nullableTrimmedString(dynamic value) {
+  if (value == null) return null;
+  final text = value.toString().trim();
+  return text.isEmpty ? null : text;
+}
+
+// ─── Indonesian regions (custom extension) ───
+
+/// Level of the Indonesian administrative hierarchy served by the
+/// `indonesiaRegions` query: provinsi → kota/kabupaten → kecamatan →
+/// kelurahan/desa.
+enum IndonesiaRegionLevel {
+  province('PROVINCE'),
+  city('CITY'),
+  district('DISTRICT'),
+  subDistrict('SUB_DISTRICT');
+
+  const IndonesiaRegionLevel(this.graphqlValue);
+
+  /// The `RegionLevel` enum value the backend expects.
+  final String graphqlValue;
+}
+
+/// One row of the Indonesian region hierarchy.
+///
+/// [code] is only populated for provinces that exist in Bagisto's
+/// `country_states` table — the form sends it as `state` when present so stock
+/// validation passes, and falls back to [name] otherwise. [postcode] is only
+/// populated at kelurahan level and pre-fills the postcode field.
+class IndonesiaRegion extends Equatable {
+  final int id;
+  final String name;
+  final String? code;
+  final String? postcode;
+
+  const IndonesiaRegion({
+    required this.id,
+    required this.name,
+    this.code,
+    this.postcode,
+  });
+
+  factory IndonesiaRegion.fromJson(Map<String, dynamic> json) {
+    final rawId = json['id'];
+    final id = rawId is int ? rawId : int.tryParse('$rawId') ?? 0;
+    return IndonesiaRegion(
+      id: id,
+      name: json['name']?.toString() ?? '',
+      code: nullableTrimmedString(json['code']),
+      postcode: nullableTrimmedString(json['postcode']),
+    );
+  }
+
+  /// What goes into the stock `state` field for a province.
+  String get stateValue => code ?? name;
+
+  @override
+  List<Object?> get props => [id, name, code, postcode];
 }
 
 // ─── Order (for Recent Orders section) ───
@@ -1241,88 +1411,6 @@ int? _parseInt(dynamic value) {
 
 // ─── Country (for address form dropdowns) ───
 
-class Country {
-  final String id;
-
-  /// Numeric ID — required by the `countryStates(countryId: Int!)` query.
-  final int numericId;
-  final String code;
-  final String name;
-
-  const Country({
-    required this.id,
-    required this.numericId,
-    required this.code,
-    required this.name,
-  });
-
-  factory Country.fromJson(Map<String, dynamic> json) {
-    return Country(
-      id: json['id']?.toString() ?? '',
-      numericId: _parseInt(json['_id'] ?? json['numericId']) ?? 0,
-      code: json['code']?.toString() ?? '',
-      name: json['name']?.toString() ?? '',
-    );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is Country &&
-          runtimeType == other.runtimeType &&
-          code == other.code;
-
-  @override
-  int get hashCode => code.hashCode;
-
-  @override
-  String toString() => name;
-}
-
-// ─── CountryState (provinces / states within a country) ───
-
-class CountryState {
-  final String id;
-  final String code;
-  final String name;
-  final String? countryId;
-  final String? countryCode;
-
-  const CountryState({
-    required this.id,
-    required this.code,
-    required this.name,
-    this.countryId,
-    this.countryCode,
-  });
-
-  factory CountryState.fromJson(Map<String, dynamic> json) {
-    return CountryState(
-      id: json['id']?.toString() ?? '',
-      code: json['code']?.toString() ?? '',
-      name: json['defaultName']?.toString() ?? json['name']?.toString() ?? '',
-      countryId: json['countryId']?.toString(),
-      countryCode: json['countryCode']?.toString(),
-    );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is CountryState &&
-          runtimeType == other.runtimeType &&
-          code == other.code;
-
-  @override
-  int get hashCode => code.hashCode;
-
-  @override
-  String toString() => name;
-}
-
-// ─── Order Detail (single order with items, addresses, payment etc.) ───
-
-/// A single item within an order.
 class OrderItem {
   final String? id;
   final int? numericId;

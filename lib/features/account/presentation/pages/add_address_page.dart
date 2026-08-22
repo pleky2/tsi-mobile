@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/error/error_mapper.dart';
@@ -9,23 +7,24 @@ import '../../../../l10n/app_localizations.dart';
 import '../../data/models/account_models.dart';
 import '../../data/repository/account_repository.dart';
 import '../bloc/address_book_bloc.dart';
-import '../utils/address_debug_payload.dart';
-import '../utils/address_state_field_behavior.dart';
+import '../utils/indonesian_phone.dart';
 import '../widgets/address_form_field.dart';
 
-/// Add / Edit Address Page — Figma node-id=204-6116
+/// Add / Edit Address Page — Indonesian address form.
 ///
-/// Full form page with:
-///   - Nav bar: back arrow + "Add New Address" / "Edit Address" title
-///   - Scrollable form fields matching Figma exactly:
-///     First Name*, Last Name*, Email, Company Name, VAT id,
-///     Street Address*, Country* (dropdown), State* (dropdown),
-///     City*, Zip/Postcode*, TelePhone*
-///   - Toggle switch: Set as Default
-///   - Bottom sticky "Save to Address Book" / "Update Address" button
+///   - Nav bar: back arrow + "Add New Address" / "Edit Address"
+///   - Label chips (Rumah / Kantor / Lainnya + custom text)
+///   - Nama penerima, Nomor HP
+///   - Provinsi → Kota/Kabupaten → Kecamatan → Kelurahan (cascading pickers
+///     served by the `indonesiaRegions` extension)
+///   - Kode pos (auto-filled from kelurahan, editable)
+///   - Alamat lengkap, Catatan untuk kurir
+///   - "Jadikan alamat utama" switch
+///   - Sticky bottom Save / Update button
 ///
-/// Pass [editingAddress] to pre-populate the form for editing.
-/// Integrates with Bagisto GraphQL API via [AddressBookBloc].
+/// The form is locked to Indonesia: `country` is always `ID`. Provinsi and
+/// kota go into the stock `state` / `city` fields, label / kecamatan /
+/// kelurahan into the extension fields. Pass [editingAddress] for edit mode.
 class AddAddressPage extends StatefulWidget {
   /// When non-null, the page operates in **edit mode**.
   final CustomerAddress? editingAddress;
@@ -36,372 +35,392 @@ class AddAddressPage extends StatefulWidget {
   State<AddAddressPage> createState() => _AddAddressPageState();
 }
 
+/// The label chips, in display order. `other` reveals a free-text field.
+enum _LabelChoice { home, office, other }
+
 class _AddAddressPageState extends State<AddAddressPage> {
   final _formKey = GlobalKey<FormState>();
 
-  /// Whether we are editing an existing address.
   bool get _isEditing => widget.editingAddress != null;
 
   // Controllers
-  final _firstNameCtrl = TextEditingController();
-  final _lastNameCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController();
-  final _companyCtrl = TextEditingController();
-  final _vatIdCtrl = TextEditingController();
-  final _streetCtrl = TextEditingController();
-  final _cityCtrl = TextEditingController();
-  final _postcodeCtrl = TextEditingController();
+  final _recipientCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
+  final _postcodeCtrl = TextEditingController();
+  final _addressCtrl = TextEditingController();
+  final _notesCtrl = TextEditingController();
+  final _customLabelCtrl = TextEditingController();
 
-  // Dropdown display controllers
-  final _countryDisplayCtrl = TextEditingController();
-  final _stateDisplayCtrl = TextEditingController();
+  // Region display controllers (read-only pickers)
+  final _provinceCtrl = TextEditingController();
+  final _cityCtrl = TextEditingController();
+  final _districtCtrl = TextEditingController();
+  final _subDistrictCtrl = TextEditingController();
 
   // Focus nodes
-  final _lastNameFocus = FocusNode();
-  final _emailFocus = FocusNode();
-  final _companyFocus = FocusNode();
-  final _vatIdFocus = FocusNode();
-  final _streetFocus = FocusNode();
-  final _cityFocus = FocusNode();
-  final _postcodeFocus = FocusNode();
   final _phoneFocus = FocusNode();
+  final _postcodeFocus = FocusNode();
+  final _addressFocus = FocusNode();
+  final _notesFocus = FocusNode();
 
-  // Switch states
-  bool _isDefaultBilling = false;
-
-  // Country / State data
-  List<Country> _countries = [];
-  List<CountryState> _states = [];
-  Country? _selectedCountry;
-  CountryState? _selectedState;
-  bool _loadingCountries = true;
-  bool _loadingStates = false;
-
-  // Submission state
+  _LabelChoice? _labelChoice;
+  bool _isDefault = false;
   bool _isSubmitting = false;
 
-  bool get _useStateDropdown => shouldUseStateDropdown(
-    availableStateNames: _states.map((state) => state.name).toList(),
-  );
+  // Region data
+  List<IndonesiaRegion> _provinces = const [];
+  List<IndonesiaRegion> _cities = const [];
+  List<IndonesiaRegion> _districts = const [];
+  List<IndonesiaRegion> _subDistricts = const [];
+  IndonesiaRegion? _province;
+  IndonesiaRegion? _city;
+  IndonesiaRegion? _district;
+  IndonesiaRegion? _subDistrict;
+  final Set<IndonesiaRegionLevel> _loading = {};
 
   @override
   void initState() {
     super.initState();
     _prepopulateIfEditing();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _loadCountries();
-      }
+      if (mounted) _loadProvinces();
     });
   }
 
-  /// Pre-fill form fields when editing an existing address.
+  /// Pre-fill from the address being edited. Region objects are matched by
+  /// name once each level loads (see [_restoreRegionSelection]); until then
+  /// the saved text is shown.
   void _prepopulateIfEditing() {
     final addr = widget.editingAddress;
     if (addr == null) return;
 
-    debugPrint(
-      '📝 Edit Address loaded for addressId=${addr.numericId}: '
-      '${jsonEncode(buildEditAddressDebugPayload(addr))}',
-    );
-
-    _firstNameCtrl.text = addr.firstName;
-    _lastNameCtrl.text = addr.lastName;
-    _emailCtrl.text = addr.email ?? '';
-    _companyCtrl.text = addr.companyName ?? '';
-    _vatIdCtrl.text = addr.vatId ?? '';
-    _streetCtrl.text = addr.address;
-    _cityCtrl.text = addr.city;
-    _postcodeCtrl.text = addr.zipCode;
+    _recipientCtrl.text = addr.recipientName;
     _phoneCtrl.text = addr.phone ?? '';
-    _isDefaultBilling = addr.isDefault;
+    _postcodeCtrl.text = addr.zipCode;
+    _addressCtrl.text = addr.address;
+    _isDefault = addr.isDefault;
+    _provinceCtrl.text = addr.state;
+    _cityCtrl.text = addr.city;
+    _districtCtrl.text = addr.district ?? '';
+    _subDistrictCtrl.text = addr.subDistrict ?? '';
+    _applySavedLabel(addr.label);
+  }
 
-    // Country & State will be matched after countries load
-    // Store raw values so _loadCountries can match them
-    _stateDisplayCtrl.text = addr.state;
-    _countryDisplayCtrl.text = addr.country;
+  /// Maps a saved label back onto a chip; anything that is not one of the
+  /// two presets (in either language) becomes a custom "other" label.
+  void _applySavedLabel(String? saved) {
+    final label = saved?.trim() ?? '';
+    if (label.isEmpty) return;
+    const homeWords = {'rumah', 'home'};
+    const officeWords = {'kantor', 'office'};
+    final lower = label.toLowerCase();
+    if (homeWords.contains(lower)) {
+      _labelChoice = _LabelChoice.home;
+    } else if (officeWords.contains(lower)) {
+      _labelChoice = _LabelChoice.office;
+    } else {
+      _labelChoice = _LabelChoice.other;
+      _customLabelCtrl.text = label;
+    }
   }
 
   @override
   void dispose() {
-    _firstNameCtrl.dispose();
-    _lastNameCtrl.dispose();
-    _emailCtrl.dispose();
-    _companyCtrl.dispose();
-    _vatIdCtrl.dispose();
-    _streetCtrl.dispose();
-    _cityCtrl.dispose();
-    _postcodeCtrl.dispose();
+    _recipientCtrl.dispose();
     _phoneCtrl.dispose();
-    _countryDisplayCtrl.dispose();
-    _stateDisplayCtrl.dispose();
-    _lastNameFocus.dispose();
-    _emailFocus.dispose();
-    _companyFocus.dispose();
-    _vatIdFocus.dispose();
-    _streetFocus.dispose();
-    _cityFocus.dispose();
-    _postcodeFocus.dispose();
+    _postcodeCtrl.dispose();
+    _addressCtrl.dispose();
+    _notesCtrl.dispose();
+    _customLabelCtrl.dispose();
+    _provinceCtrl.dispose();
+    _cityCtrl.dispose();
+    _districtCtrl.dispose();
+    _subDistrictCtrl.dispose();
     _phoneFocus.dispose();
+    _postcodeFocus.dispose();
+    _addressFocus.dispose();
+    _notesFocus.dispose();
     super.dispose();
   }
 
-  Future<void> _loadCountries() async {
+  // ─── Regions ───
+
+  Future<List<IndonesiaRegion>> _fetch(
+    IndonesiaRegionLevel level, {
+    int? parentId,
+  }) async {
+    setState(() => _loading.add(level));
     try {
-      final repo = context.read<AccountRepository>();
-      final countries = await repo.getCountries();
-      if (!mounted) return;
-      setState(() {
-        _countries = countries;
-        _loadingCountries = false;
-      });
-
-      // If no countries loaded, show error
-      if (_countries.isEmpty) {
-        if (mounted) {
-          final l10n = AppLocalizations.of(context)!;
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text(l10n.accountNoCountriesAvailable),
-                behavior: SnackBarBehavior.floating,
-                duration: const Duration(seconds: 3),
-              ),
-            );
-        }
-        return;
-      }
-
-      // If editing, match the saved country code to a Country object
-      final addr = widget.editingAddress;
-      if (addr != null && _countries.isNotEmpty) {
-        final match = _countries.cast<Country?>().firstWhere(
-          (c) => c!.code == addr.country,
-          orElse: () => null,
-        );
-        if (match != null) {
-          setState(() {
-            _selectedCountry = match;
-            _countryDisplayCtrl.text = match.name;
-          });
-          // Load states for this country, then restore the saved state value
-          // when the country has no predefined state list.
-          await _loadStates(match, savedStateText: addr.state);
-        }
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loadingCountries = false;
-        _countries = [];
-      });
-      debugPrint('❌ Failed to load countries: $e');
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              ErrorMapper.getUserMessage(e, context: 'loading countries'),
-            ),
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 3),
-          ),
-        );
-    }
-  }
-
-  Future<void> _loadStates(Country country, {String? savedStateText}) async {
-    final normalizedSavedState = savedStateText?.trim() ?? '';
-
-    if (!mounted) return;
-    setState(() {
-      _loadingStates = true;
-      _states = [];
-      _selectedState = null;
-      if (normalizedSavedState.isEmpty) {
-        _stateDisplayCtrl.clear();
-      }
-    });
-
-    try {
-      final repo = context.read<AccountRepository>();
-      final states = await repo.getCountryStates(countryId: country.numericId);
-      if (!mounted) return;
-
-      final stateMatch = normalizedSavedState.isEmpty
-          ? null
-          : states.cast<CountryState?>().firstWhere(
-              (state) =>
-                  state!.code == normalizedSavedState ||
-                  state.name == normalizedSavedState,
-              orElse: () => null,
-            );
-      final resolvedStateText = resolveStateFieldText(
-        savedStateText: normalizedSavedState,
-        matchedStateName: stateMatch?.name,
+      return await context.read<AccountRepository>().getIndonesiaRegions(
+        level: level,
+        parentId: parentId,
       );
-
-      setState(() {
-        _states = states;
-        _loadingStates = false;
-        _selectedState = stateMatch;
-        _stateDisplayCtrl.text = resolvedStateText;
-      });
-
-      // Show warning if no states available for this country
-      if (_states.isEmpty) {
-        debugPrint('⚠️  No states available for country: ${country.name}');
-      }
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _states = [];
-        _loadingStates = false;
-      });
-      debugPrint('❌ Failed to load states for ${country.name}: $e');
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              ErrorMapper.getUserMessage(e, context: 'loading states'),
+      if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                '${l10n.addressRegionsFailedToLoad}: '
+                '${ErrorMapper.getUserMessage(e, context: 'loading regions')}',
+              ),
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 3),
             ),
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 3),
-          ),
-        );
+          );
+      }
+      return const [];
+    } finally {
+      if (mounted) setState(() => _loading.remove(level));
     }
   }
 
-  Future<void> _onCountryTap() async {
-    final l10n = AppLocalizations.of(context)!;
-
-    if (_loadingCountries || _countries.isEmpty) return;
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final selected = await SelectionSheet.show<Country>(
-      context: context,
-      title: l10n.checkoutSelectCountry,
-      items: _countries,
-      selectedItem: _selectedCountry,
-      itemLabel: (c) => c.name,
-      isDark: isDark,
-    );
-
+  Future<void> _loadProvinces() async {
+    final provinces = await _fetch(IndonesiaRegionLevel.province);
     if (!mounted) return;
-    if (selected == null || selected == _selectedCountry) return;
-
-    // Wait for the bottom sheet dismiss animation to fully complete
-    // so its widgets (including the search TextField / RenderEditable)
-    // are fully detached before we trigger a rebuild.
-    await WidgetsBinding.instance.endOfFrame;
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
-
-    setState(() {
-      _selectedCountry = selected;
-      _countryDisplayCtrl.text = selected.name;
-    });
-    _loadStates(selected);
+    setState(() => _provinces = provinces);
+    if (_isEditing) await _restoreRegionSelection();
   }
 
-  Future<void> _onStateTap() async {
-    final l10n = AppLocalizations.of(context)!;
+  /// Edit mode: walk the hierarchy matching the saved names so the pickers
+  /// start from the saved selection. Stops at the first level that no longer
+  /// matches; the saved text stays visible for the user to re-pick.
+  Future<void> _restoreRegionSelection() async {
+    final addr = widget.editingAddress!;
+    final province = _match(_provinces, addr.state);
+    if (province == null) return;
+    setState(() => _province = province);
+    _provinceCtrl.text = province.name;
 
-    if (_loadingStates) return;
-    if (_states.isEmpty) return;
+    final cities = await _fetch(
+      IndonesiaRegionLevel.city,
+      parentId: province.id,
+    );
+    if (!mounted) return;
+    final city = _match(cities, addr.city);
+    setState(() {
+      _cities = cities;
+      _city = city;
+    });
+    if (city == null) return;
+    _cityCtrl.text = city.name;
 
+    final districts = await _fetch(
+      IndonesiaRegionLevel.district,
+      parentId: city.id,
+    );
+    if (!mounted) return;
+    final district = _match(districts, addr.district);
+    setState(() {
+      _districts = districts;
+      _district = district;
+    });
+    if (district == null) return;
+    _districtCtrl.text = district.name;
+
+    final subDistricts = await _fetch(
+      IndonesiaRegionLevel.subDistrict,
+      parentId: district.id,
+    );
+    if (!mounted) return;
+    final subDistrict = _match(subDistricts, addr.subDistrict);
+    setState(() {
+      _subDistricts = subDistricts;
+      _subDistrict = subDistrict;
+    });
+    if (subDistrict != null) _subDistrictCtrl.text = subDistrict.name;
+  }
+
+  /// Matches a saved value against a region list by name or province code.
+  static IndonesiaRegion? _match(List<IndonesiaRegion> regions, String? saved) {
+    final needle = saved?.trim().toLowerCase() ?? '';
+    if (needle.isEmpty) return null;
+    for (final region in regions) {
+      if (region.name.toLowerCase() == needle ||
+          (region.code?.toLowerCase() ?? '') == needle) {
+        return region;
+      }
+    }
+    return null;
+  }
+
+  Future<IndonesiaRegion?> _pick({
+    required String title,
+    required List<IndonesiaRegion> items,
+    required IndonesiaRegion? selected,
+  }) async {
+    if (items.isEmpty) return null;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final selected = await SelectionSheet.show<CountryState>(
+    final picked = await SelectionSheet.show<IndonesiaRegion>(
       context: context,
-      title: l10n.checkoutSelectState,
-      items: _states,
-      selectedItem: _selectedState,
-      itemLabel: (s) => s.name,
+      title: title,
+      items: items,
+      selectedItem: selected,
+      itemLabel: (r) => r.name,
       isDark: isDark,
     );
-
-    if (!mounted) return;
-    if (selected == null) return;
-
-    // Wait for the bottom sheet dismiss animation to fully complete
+    if (!mounted) return null;
+    // Let the sheet's dismiss animation finish before rebuilding the form.
     await WidgetsBinding.instance.endOfFrame;
     await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
+    if (!mounted) return null;
+    return picked;
+  }
 
+  Future<void> _onProvinceTap() async {
+    final l10n = AppLocalizations.of(context)!;
+    final picked = await _pick(
+      title: l10n.addressSelectProvince,
+      items: _provinces,
+      selected: _province,
+    );
+    if (picked == null || picked == _province) return;
     setState(() {
-      _selectedState = selected;
-      _stateDisplayCtrl.text = selected.name;
+      _province = picked;
+      _provinceCtrl.text = picked.name;
+      _city = null;
+      _district = null;
+      _subDistrict = null;
+      _cities = const [];
+      _districts = const [];
+      _subDistricts = const [];
+      _cityCtrl.clear();
+      _districtCtrl.clear();
+      _subDistrictCtrl.clear();
     });
+    final cities = await _fetch(IndonesiaRegionLevel.city, parentId: picked.id);
+    if (mounted) setState(() => _cities = cities);
+  }
+
+  Future<void> _onCityTap() async {
+    final l10n = AppLocalizations.of(context)!;
+    final picked = await _pick(
+      title: l10n.addressSelectCity,
+      items: _cities,
+      selected: _city,
+    );
+    if (picked == null || picked == _city) return;
+    setState(() {
+      _city = picked;
+      _cityCtrl.text = picked.name;
+      _district = null;
+      _subDistrict = null;
+      _districts = const [];
+      _subDistricts = const [];
+      _districtCtrl.clear();
+      _subDistrictCtrl.clear();
+    });
+    final districts = await _fetch(
+      IndonesiaRegionLevel.district,
+      parentId: picked.id,
+    );
+    if (mounted) setState(() => _districts = districts);
+  }
+
+  Future<void> _onDistrictTap() async {
+    final l10n = AppLocalizations.of(context)!;
+    final picked = await _pick(
+      title: l10n.addressSelectDistrict,
+      items: _districts,
+      selected: _district,
+    );
+    if (picked == null || picked == _district) return;
+    setState(() {
+      _district = picked;
+      _districtCtrl.text = picked.name;
+      _subDistrict = null;
+      _subDistricts = const [];
+      _subDistrictCtrl.clear();
+    });
+    final subDistricts = await _fetch(
+      IndonesiaRegionLevel.subDistrict,
+      parentId: picked.id,
+    );
+    if (mounted) setState(() => _subDistricts = subDistricts);
+  }
+
+  Future<void> _onSubDistrictTap() async {
+    final l10n = AppLocalizations.of(context)!;
+    final picked = await _pick(
+      title: l10n.addressSelectSubDistrict,
+      items: _subDistricts,
+      selected: _subDistrict,
+    );
+    if (picked == null) return;
+    setState(() {
+      _subDistrict = picked;
+      _subDistrictCtrl.text = picked.name;
+      // Pre-fill the postcode from the kelurahan; the user can still edit it.
+      if ((picked.postcode ?? '').isNotEmpty) {
+        _postcodeCtrl.text = picked.postcode!;
+      }
+    });
+  }
+
+  // ─── Submit ───
+
+  String? _resolvedLabel(AppLocalizations l10n) {
+    switch (_labelChoice) {
+      case _LabelChoice.home:
+        return l10n.addressLabelHome;
+      case _LabelChoice.office:
+        return l10n.addressLabelOffice;
+      case _LabelChoice.other:
+        final custom = _customLabelCtrl.text.trim();
+        return custom.isEmpty ? null : custom;
+      case null:
+        return null;
+    }
   }
 
   void _onSubmit() {
     final l10n = AppLocalizations.of(context)!;
-
     if (!_formKey.currentState!.validate()) return;
 
-    // Validate country
-    if (_selectedCountry == null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(l10n.accountPleaseSelectCountry),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+    final label = _resolvedLabel(l10n);
+    if (label == null) {
+      _showMessage(l10n.addressLabelRequired);
       return;
     }
 
-    // Validate state
-    if (_stateDisplayCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(l10n.accountPleaseSelectOrEnterState),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      return;
-    }
+    final name = splitRecipientName(_recipientCtrl.text);
+    final input = CustomerAddressInput(
+      firstName: name.firstName,
+      lastName: name.lastName,
+      phone: normalizeIndonesianMobile(_phoneCtrl.text),
+      label: label,
+      state: _province?.stateValue ?? _provinceCtrl.text.trim(),
+      city: _city?.name ?? _cityCtrl.text.trim(),
+      district: _district?.name ?? _districtCtrl.text.trim(),
+      subDistrict: _subDistrict?.name ?? _subDistrictCtrl.text.trim(),
+      postcode: _postcodeCtrl.text.trim(),
+      address: _addressCtrl.text.trim(),
+      notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+      email: widget.editingAddress?.email,
+      defaultAddress: _isDefault,
+    );
 
     context.read<AddressBookBloc>().add(
       _isEditing
           ? UpdateAddress(
               addressId: widget.editingAddress!.numericId!,
-              firstName: _firstNameCtrl.text.trim(),
-              lastName: _lastNameCtrl.text.trim(),
-              email: _emailCtrl.text.trim(),
-              companyName: _companyCtrl.text.trim(),
-              vatId: _vatIdCtrl.text.trim(),
-              address: _streetCtrl.text.trim(),
-              country: _selectedCountry!.code,
-              state: _selectedState?.code ?? _stateDisplayCtrl.text.trim(),
-              city: _cityCtrl.text.trim(),
-              postcode: _postcodeCtrl.text.trim(),
-              phone: _phoneCtrl.text.trim(),
-              defaultAddress: _isDefaultBilling,
+              input: input,
             )
-          : CreateAddress(
-              firstName: _firstNameCtrl.text.trim(),
-              lastName: _lastNameCtrl.text.trim(),
-              email: _emailCtrl.text.trim(),
-              companyName: _companyCtrl.text.trim(),
-              vatId: _vatIdCtrl.text.trim(),
-              address: _streetCtrl.text.trim(),
-              country: _selectedCountry!.code,
-              state: _selectedState?.code ?? _stateDisplayCtrl.text.trim(),
-              city: _cityCtrl.text.trim(),
-              postcode: _postcodeCtrl.text.trim(),
-              phone: _phoneCtrl.text.trim(),
-              defaultAddress: _isDefaultBilling,
-            ),
+          : CreateAddress(input),
     );
   }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
+  }
+
+  // ─── Build ───
 
   @override
   Widget build(BuildContext context) {
@@ -410,18 +429,17 @@ class _AddAddressPageState extends State<AddAddressPage> {
 
     return BlocListener<AddressBookBloc, AddressBookState>(
       listenWhen: (prev, curr) =>
+          prev.isPerformingAction != curr.isPerformingAction ||
           prev.addressCreated != curr.addressCreated ||
           prev.addressUpdated != curr.addressUpdated ||
           (prev.actionMessage != curr.actionMessage &&
               curr.actionMessage != null),
       listener: (context, state) {
-        // Update submission state
         if (_isSubmitting != state.isPerformingAction) {
           setState(() => _isSubmitting = state.isPerformingAction);
         }
 
         if (state.addressCreated || state.addressUpdated) {
-          // Success — pop back to address book
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(
@@ -435,25 +453,15 @@ class _AddAddressPageState extends State<AddAddressPage> {
                 duration: const Duration(seconds: 2),
               ),
             );
-          if (mounted) {
-            Navigator.of(context).pop(true); // true = address was created
-          }
+          if (mounted) Navigator.of(context).pop(true);
           return;
         }
 
-        // Error snackbar
         if (state.actionMessage != null &&
             !state.isPerformingAction &&
             !state.addressCreated &&
             !state.addressUpdated) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text(state.actionMessage!),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+          _showMessage(state.actionMessage!);
         }
       },
       child: Scaffold(
@@ -472,7 +480,6 @@ class _AddAddressPageState extends State<AddAddressPage> {
     );
   }
 
-  /// Nav bar — back arrow + "Add New Address"
   Widget _buildNavBar(BuildContext context, bool isDark) {
     final l10n = AppLocalizations.of(context)!;
 
@@ -529,7 +536,6 @@ class _AddAddressPageState extends State<AddAddressPage> {
     );
   }
 
-  /// Scrollable form — all fields matching Figma layout
   Widget _buildForm(BuildContext context, bool isDark) {
     final l10n = AppLocalizations.of(context)!;
 
@@ -540,248 +546,153 @@ class _AddAddressPageState extends State<AddAddressPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const SizedBox(height: 12),
+
+            // ── Label chips ──
+            _sectionTitle(l10n.addressLabel, isDark),
+            const SizedBox(height: 8),
+            _buildLabelChips(l10n, isDark),
+            if (_labelChoice == _LabelChoice.other)
+              _fieldWrapper(
+                child: AddressFormField(
+                  controller: _customLabelCtrl,
+                  label: l10n.addressLabel,
+                  hintText: l10n.addressLabelOtherHint,
+                  isRequired: true,
+                  textInputAction: TextInputAction.next,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? l10n.addressLabelRequired
+                      : null,
+                ),
+              ),
             const SizedBox(height: 8),
 
-            // ── First Name* ──
+            // ── Recipient ──
             _fieldWrapper(
               child: AddressFormField(
-                controller: _firstNameCtrl,
-                label: l10n.checkoutFirstName,
+                controller: _recipientCtrl,
+                label: l10n.addressRecipientName,
                 isRequired: true,
-                textInputAction: TextInputAction.next,
-                onFieldSubmitted: (_) =>
-                    FocusScope.of(context).requestFocus(_lastNameFocus),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return l10n.accountFirstNameRequired;
-                  }
-                  return null;
-                },
-              ),
-            ),
-
-            // ── Last Name* ──
-            _fieldWrapper(
-              child: AddressFormField(
-                controller: _lastNameCtrl,
-                label: l10n.checkoutLastName,
-                isRequired: true,
-                focusNode: _lastNameFocus,
-                textInputAction: TextInputAction.next,
-                onFieldSubmitted: (_) =>
-                    FocusScope.of(context).requestFocus(_emailFocus),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return l10n.accountLastNameRequired;
-                  }
-                  return null;
-                },
-              ),
-            ),
-
-            // ── Email ──
-            _fieldWrapper(
-              child: AddressFormField(
-                controller: _emailCtrl,
-                label: l10n.checkoutEmail,
-                focusNode: _emailFocus,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                onFieldSubmitted: (_) =>
-                    FocusScope.of(context).requestFocus(_companyFocus),
-                validator: (v) {
-                  if (v != null && v.isNotEmpty) {
-                    final emailRegex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
-                    if (!emailRegex.hasMatch(v.trim())) {
-                      return l10n.accountEnterValidEmail;
-                    }
-                  }
-                  return null;
-                },
-              ),
-            ),
-
-            // ── Company Name ──
-            _fieldWrapper(
-              child: AddressFormField(
-                controller: _companyCtrl,
-                label: l10n.accountCompanyName,
-                focusNode: _companyFocus,
-                textInputAction: TextInputAction.next,
-                onFieldSubmitted: (_) =>
-                    FocusScope.of(context).requestFocus(_vatIdFocus),
-              ),
-            ),
-
-            // ── VAT ID ──
-            _fieldWrapper(
-              child: AddressFormField(
-                controller: _vatIdCtrl,
-                label: l10n.accountVatId,
-                focusNode: _vatIdFocus,
-                textInputAction: TextInputAction.next,
-                onFieldSubmitted: (_) =>
-                    FocusScope.of(context).requestFocus(_streetFocus),
-              ),
-            ),
-
-            // ── Street Address* ──
-            _fieldWrapper(
-              child: AddressFormField(
-                controller: _streetCtrl,
-                label: l10n.checkoutStreetAddress,
-                isRequired: true,
-                focusNode: _streetFocus,
-                textInputAction: TextInputAction.next,
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return l10n.accountStreetAddressRequired;
-                  }
-                  return null;
-                },
-              ),
-            ),
-
-            // ── Country* (dropdown) ──
-            _fieldWrapper(
-              child: Stack(
-                alignment: Alignment.centerRight,
-                children: [
-                  AddressFormField(
-                    controller: _countryDisplayCtrl,
-                    label: l10n.checkoutCountry,
-                    isRequired: true,
-                    isDropdown: true,
-                    onDropdownTap: _onCountryTap,
-                    enabled: !_loadingCountries,
-                    validator: (v) {
-                      if (_selectedCountry == null) {
-                        return l10n.accountPleaseSelectCountry;
-                      }
-                      return null;
-                    },
-                  ),
-                  if (_loadingCountries)
-                    const Positioned(
-                      right: 12,
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.primary500,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-
-            // ── State* (dropdown or free text) ──
-            _fieldWrapper(
-              child: Stack(
-                alignment: Alignment.centerRight,
-                children: [
-                  AddressFormField(
-                    controller: _stateDisplayCtrl,
-                    label: l10n.checkoutState,
-                    isRequired: true,
-                    isDropdown: _useStateDropdown,
-                    onDropdownTap: _useStateDropdown && !_loadingStates
-                        ? _onStateTap
-                        : null,
-                    enabled: _selectedCountry != null && !_loadingStates,
-                    validator: (v) {
-                      if (v == null || v.trim().isEmpty) {
-                        return l10n.checkoutStateRequired;
-                      }
-                      return null;
-                    },
-                  ),
-                  if (_loadingStates)
-                    const Positioned(
-                      right: 12,
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.primary500,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-
-            // ── City* ──
-            _fieldWrapper(
-              child: AddressFormField(
-                controller: _cityCtrl,
-                label: l10n.checkoutCity,
-                isRequired: true,
-                focusNode: _cityFocus,
-                textInputAction: TextInputAction.next,
-                onFieldSubmitted: (_) =>
-                    FocusScope.of(context).requestFocus(_postcodeFocus),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return l10n.accountCityRequired;
-                  }
-                  return null;
-                },
-              ),
-            ),
-
-            // ── Zip/Postcode* ──
-            _fieldWrapper(
-              child: AddressFormField(
-                controller: _postcodeCtrl,
-                label: l10n.accountZipPostcode,
-                isRequired: true,
-                focusNode: _postcodeFocus,
-                keyboardType: TextInputType.text,
+                keyboardType: TextInputType.name,
                 textInputAction: TextInputAction.next,
                 onFieldSubmitted: (_) =>
                     FocusScope.of(context).requestFocus(_phoneFocus),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return l10n.accountZipPostcodeRequired;
-                  }
-                  return null;
-                },
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? l10n.addressRecipientNameRequired
+                    : null,
               ),
             ),
 
-            // ── TelePhone* ──
+            // ── Phone ──
             _fieldWrapper(
               child: AddressFormField(
                 controller: _phoneCtrl,
-                label: l10n.accountTelephone,
+                label: l10n.addressPhone,
+                hintText: l10n.addressPhoneHint,
                 isRequired: true,
                 focusNode: _phoneFocus,
                 keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                validator: (v) =>
+                    (v == null || !isValidIndonesianMobile(v))
+                    ? l10n.addressPhoneInvalid
+                    : null,
+              ),
+            ),
+
+            // ── Province → City → District → Sub-district ──
+            _regionField(
+              controller: _provinceCtrl,
+              label: l10n.addressProvince,
+              level: IndonesiaRegionLevel.province,
+              enabled: _provinces.isNotEmpty,
+              onTap: _onProvinceTap,
+              requiredMessage: l10n.addressRegionRequired(l10n.addressProvince),
+            ),
+            _regionField(
+              controller: _cityCtrl,
+              label: l10n.addressCity,
+              level: IndonesiaRegionLevel.city,
+              enabled: _province != null && _cities.isNotEmpty,
+              onTap: _onCityTap,
+              requiredMessage: l10n.addressRegionRequired(l10n.addressCity),
+            ),
+            _regionField(
+              controller: _districtCtrl,
+              label: l10n.addressDistrict,
+              level: IndonesiaRegionLevel.district,
+              enabled: _city != null && _districts.isNotEmpty,
+              onTap: _onDistrictTap,
+              requiredMessage: l10n.addressRegionRequired(l10n.addressDistrict),
+            ),
+            _regionField(
+              controller: _subDistrictCtrl,
+              label: l10n.addressSubDistrict,
+              level: IndonesiaRegionLevel.subDistrict,
+              enabled: _district != null && _subDistricts.isNotEmpty,
+              onTap: _onSubDistrictTap,
+              requiredMessage: l10n.addressRegionRequired(
+                l10n.addressSubDistrict,
+              ),
+            ),
+
+            // ── Postcode ──
+            _fieldWrapper(
+              child: AddressFormField(
+                controller: _postcodeCtrl,
+                label: l10n.addressPostcode,
+                isRequired: true,
+                focusNode: _postcodeFocus,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.next,
+                onFieldSubmitted: (_) =>
+                    FocusScope.of(context).requestFocus(_addressFocus),
+                validator: (v) =>
+                    RegExp(r'^\d{5}$').hasMatch((v ?? '').trim())
+                    ? null
+                    : l10n.addressPostcodeInvalid,
+              ),
+            ),
+
+            // ── Full address ──
+            _fieldWrapper(
+              child: AddressFormField(
+                controller: _addressCtrl,
+                label: l10n.addressFullAddress,
+                hintText: l10n.addressFullAddressHint,
+                isRequired: true,
+                focusNode: _addressFocus,
+                keyboardType: TextInputType.streetAddress,
+                textInputAction: TextInputAction.newline,
+                maxLines: 3,
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? l10n.addressFullAddressRequired
+                    : null,
+              ),
+            ),
+
+            // ── Notes ──
+            _fieldWrapper(
+              child: AddressFormField(
+                controller: _notesCtrl,
+                label: l10n.addressNotes,
+                hintText: l10n.addressNotesHint,
+                focusNode: _notesFocus,
                 textInputAction: TextInputAction.done,
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return l10n.accountPhoneNumberRequired;
-                  }
-                  return null;
-                },
+                maxLines: 2,
               ),
             ),
 
             const SizedBox(height: 8),
 
-            // ── Set as Default switch ──
+            // ── Default switch ──
             _buildSwitch(
               isDark: isDark,
-              label: l10n.accountSetAsDefault,
-              value: _isDefaultBilling,
-              onChanged: (v) => setState(() => _isDefaultBilling = v),
+              label: l10n.addressSetAsPrimary,
+              value: _isDefault,
+              onChanged: (v) => setState(() => _isDefault = v),
             ),
 
-            // Extra space for bottom button
             const SizedBox(height: 100),
           ],
         ),
@@ -789,42 +700,139 @@ class _AddAddressPageState extends State<AddAddressPage> {
     );
   }
 
-  /// Wraps each form field with consistent vertical padding (Figma: py=10, gap=8)
+  Widget _sectionTitle(String text, bool isDark) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontFamily: 'Roboto',
+        fontWeight: FontWeight.w600,
+        fontSize: 13,
+        color: isDark ? AppColors.neutral300 : AppColors.neutral800,
+      ),
+    );
+  }
+
+  Widget _buildLabelChips(AppLocalizations l10n, bool isDark) {
+    Widget chip(_LabelChoice choice, String text, IconData icon) {
+      final selected = _labelChoice == choice;
+      return ChoiceChip(
+        key: ValueKey('address-label-${choice.name}'),
+        label: Text(text),
+        avatar: Icon(
+          icon,
+          size: 16,
+          color: selected
+              ? AppColors.ink
+              : (isDark ? AppColors.neutral300 : AppColors.neutral700),
+        ),
+        selected: selected,
+        showCheckmark: false,
+        onSelected: _isSubmitting
+            ? null
+            : (_) => setState(() => _labelChoice = choice),
+        selectedColor: AppColors.lime,
+        backgroundColor: isDark ? AppColors.neutral800 : AppColors.neutral50,
+        side: BorderSide(
+          color: selected
+              ? AppColors.lime
+              : (isDark ? AppColors.neutral700 : AppColors.neutral200),
+        ),
+        labelStyle: TextStyle(
+          fontFamily: 'Roboto',
+          fontWeight: FontWeight.w600,
+          fontSize: 13,
+          color: selected
+              ? AppColors.ink
+              : (isDark ? AppColors.neutral200 : AppColors.neutral800),
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      );
+    }
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        chip(_LabelChoice.home, l10n.addressLabelHome, Icons.home_outlined),
+        chip(
+          _LabelChoice.office,
+          l10n.addressLabelOffice,
+          Icons.business_outlined,
+        ),
+        chip(_LabelChoice.other, l10n.addressLabelOther, Icons.sell_outlined),
+      ],
+    );
+  }
+
+  /// A read-only picker field with an inline spinner while its level loads.
+  Widget _regionField({
+    required TextEditingController controller,
+    required String label,
+    required IndonesiaRegionLevel level,
+    required bool enabled,
+    required VoidCallback onTap,
+    required String requiredMessage,
+  }) {
+    final loading = _loading.contains(level);
+    return _fieldWrapper(
+      child: Stack(
+        alignment: Alignment.centerRight,
+        children: [
+          AddressFormField(
+            controller: controller,
+            label: label,
+            isRequired: true,
+            isDropdown: true,
+            onDropdownTap: onTap,
+            enabled: enabled && !loading && !_isSubmitting,
+            validator: (v) =>
+                (v == null || v.trim().isEmpty) ? requiredMessage : null,
+          ),
+          if (loading)
+            const Positioned(
+              right: 40,
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.primary500,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _fieldWrapper({required Widget child}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: child,
     );
   }
 
-  /// Toggle switch row — Figma node: 1980:7194 / 1980:7199
   Widget _buildSwitch({
     required bool isDark,
     required String label,
     required bool value,
     required ValueChanged<bool> onChanged,
   }) {
-    final activeTrackColor = AppColors.primary500;
-    final inactiveTrackColor = isDark
-        ? AppColors.neutral700
-        : AppColors.neutral400;
-    final thumbColor = value
-        ? AppColors.white
-        : (isDark ? AppColors.neutral50 : AppColors.neutral50);
-
     return Row(
       children: [
         SizedBox(
-          width: 32,
+          width: 40,
           height: 24,
           child: FittedBox(
             fit: BoxFit.contain,
             child: Switch(
               value: value,
               onChanged: _isSubmitting ? null : onChanged,
-              activeTrackColor: activeTrackColor,
-              inactiveTrackColor: inactiveTrackColor,
-              thumbColor: WidgetStatePropertyAll(thumbColor),
+              activeTrackColor: AppColors.primary500,
+              inactiveTrackColor: isDark
+                  ? AppColors.neutral700
+                  : AppColors.neutral400,
+              thumbColor: const WidgetStatePropertyAll(AppColors.white),
               trackOutlineColor: const WidgetStatePropertyAll(
                 Colors.transparent,
               ),
@@ -832,13 +840,13 @@ class _AddAddressPageState extends State<AddAddressPage> {
             ),
           ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 8),
         Expanded(
           child: Text(
             label,
             style: TextStyle(
               fontFamily: 'Roboto',
-              fontWeight: FontWeight.w400,
+              fontWeight: FontWeight.w500,
               fontSize: 14,
               color: isDark ? AppColors.neutral200 : AppColors.neutral800,
             ),
@@ -848,7 +856,6 @@ class _AddAddressPageState extends State<AddAddressPage> {
     );
   }
 
-  /// Bottom sticky "Save to Address Book" button
   Widget _buildBottomButton(BuildContext context, bool isDark) {
     final l10n = AppLocalizations.of(context)!;
 
@@ -867,8 +874,8 @@ class _AddAddressPageState extends State<AddAddressPage> {
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.lime,
             foregroundColor: AppColors.ink,
-            disabledBackgroundColor: AppColors.primary500.withAlpha(128),
-            disabledForegroundColor: AppColors.white.withAlpha(180),
+            disabledBackgroundColor: AppColors.lime.withAlpha(128),
+            disabledForegroundColor: AppColors.ink.withAlpha(140),
             elevation: 0,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             shape: RoundedRectangleBorder(
@@ -886,14 +893,10 @@ class _AddAddressPageState extends State<AddAddressPage> {
                   height: 20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AppColors.white,
+                    color: AppColors.ink,
                   ),
                 )
-              : Text(
-                  _isEditing
-                      ? l10n.accountUpdateAddress
-                      : l10n.accountSaveToAddressBook,
-                ),
+              : Text(_isEditing ? l10n.accountUpdateAddress : l10n.addressSave),
         ),
       ),
     );

@@ -247,12 +247,14 @@ class MockStore {
         firstName: customer?.firstName ?? 'Guest',
         lastName: customer?.lastName ?? 'Shopper',
         email: customer?.email ?? 'guest@example.com',
-        address1: '123 Mock Street',
-        city: 'Jakarta',
+        address1: 'Jl. Kebon Sirih No. 18',
+        city: 'Jakarta Pusat',
         state: 'JK',
+        district: 'Menteng',
+        subDistrict: 'Gondangdia',
         country: 'ID',
-        postcode: '10110',
-        phone: '+62 811 0000 0000',
+        postcode: '10350',
+        phone: '081100000000',
       );
 
   /// A deterministic timestamp — mock data must not depend on wall-clock time
@@ -284,18 +286,24 @@ class MockStore {
     if (seeded) return;
     seeded = true;
 
+    // Two Indonesian addresses: a default "Rumah" in Jakarta Selatan and a
+    // "Kantor" in Bandung. Region names match mock_indonesia_regions.dart so
+    // the edit form can restore every picker.
     addAddress(MockAddress(
       id: 0,
       firstName: customer?.firstName ?? 'Ony',
       lastName: customer?.lastName ?? 'Arianto',
       email: customer?.email ?? 'demo.user@example.com',
-      companyName: 'Bintang Digital Asia',
-      address1: 'Jl. Jenderal Sudirman No. 52',
-      city: 'Jakarta',
+      label: 'Rumah',
+      address1: 'Jl. Jenderal Sudirman No. 52, RT 03/RW 05',
+      address2: 'Sebelah minimarket, pagar hitam',
+      subDistrict: 'Senayan',
+      district: 'Kebayoran Baru',
+      city: 'Jakarta Selatan',
       state: 'JK',
       country: 'ID',
       postcode: '12190',
-      phone: '+62 811 1234 5678',
+      phone: '081112345678',
       isDefault: true,
     ));
     addAddress(MockAddress(
@@ -303,12 +311,16 @@ class MockStore {
       firstName: customer?.firstName ?? 'Ony',
       lastName: customer?.lastName ?? 'Arianto',
       email: customer?.email ?? 'demo.user@example.com',
-      address1: '1600 Market Street, Suite 400',
-      city: 'San Francisco',
-      state: 'CA',
-      country: 'US',
-      postcode: '94103',
-      phone: '+1 415 555 0123',
+      companyName: 'Bintang Digital Asia',
+      label: 'Kantor',
+      address1: 'Jl. Ir. H. Juanda No. 95, Lantai 3',
+      subDistrict: 'Dago',
+      district: 'Coblong',
+      city: 'Kota Bandung',
+      state: 'JB',
+      country: 'ID',
+      postcode: '40135',
+      phone: '082233445566',
     ));
 
     wishlistProductIds.addAll([10, 7, 1]);
@@ -517,6 +529,9 @@ class MockAddress {
     required this.postcode,
     required this.phone,
     this.isDefault = false,
+    this.label,
+    this.district,
+    this.subDistrict,
   });
 
   final int id;
@@ -532,6 +547,12 @@ class MockAddress {
   final String postcode;
   final String phone;
   final bool isDefault;
+
+  /// Indonesian address extension: label ("Rumah"/"Kantor"/…), kecamatan,
+  /// kelurahan. Provinsi/kota live in [state]/[city] like stock Bagisto.
+  final String? label;
+  final String? district;
+  final String? subDistrict;
 
   String get name => '$firstName $lastName';
 
@@ -549,6 +570,9 @@ class MockAddress {
         postcode: postcode,
         phone: phone,
         isDefault: isDefault ?? this.isDefault,
+        label: label,
+        district: district,
+        subDistrict: subDistrict,
       );
 
   Map<String, dynamic> toNode() => {
@@ -570,6 +594,10 @@ class MockAddress {
         'isDefault': isDefault,
         'defaultAddress': isDefault,
         'vatId': null,
+        // Indonesian extension fields (custom backend, not stock Bagisto).
+        'label': label,
+        'district': district,
+        'subDistrict': subDistrict,
       };
 }
 

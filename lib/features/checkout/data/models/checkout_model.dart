@@ -103,6 +103,12 @@ class CheckoutAddress {
   final bool defaultAddress;
   final bool useForShipping;
 
+  /// Indonesian address extension (custom backend fields, not stock Bagisto):
+  /// label ("Rumah"/"Kantor"/…), kecamatan, kelurahan.
+  final String? label;
+  final String? district;
+  final String? subDistrict;
+
   const CheckoutAddress({
     required this.id,
     this.addressType = '',
@@ -118,6 +124,9 @@ class CheckoutAddress {
     this.phone,
     this.defaultAddress = false,
     this.useForShipping = false,
+    this.label,
+    this.district,
+    this.subDistrict,
   });
 
   factory CheckoutAddress.fromJson(Map<String, dynamic> json) {
@@ -136,10 +145,25 @@ class CheckoutAddress {
       phone: json['phone'] as String?,
       defaultAddress: json['defaultAddress'] as bool? ?? false,
       useForShipping: json['useForShipping'] as bool? ?? false,
+      label: _optionalText(json['label']),
+      district: _optionalText(json['district']),
+      subDistrict: _optionalText(json['subDistrict']),
     );
   }
 
-  String get fullName => '$firstName $lastName'.trim();
+  static String? _optionalText(dynamic value) {
+    if (value == null) return null;
+    final text = value.toString().trim();
+    return text.isEmpty ? null : text;
+  }
+
+  /// First + last name, hiding the `-` placeholder the address form stores
+  /// as last name for one-word recipients.
+  String get fullName {
+    final last = lastName.trim();
+    if (last.isEmpty || last == '-') return firstName.trim();
+    return '${firstName.trim()} $last'.trim();
+  }
 
   String get displayName {
     if (companyName != null && companyName!.isNotEmpty) {
@@ -148,12 +172,20 @@ class CheckoutAddress {
     return fullName;
   }
 
+  /// Street, kelurahan, kecamatan, kota, provinsi, (country unless ID),
+  /// postcode.
   String get fullAddress {
     final parts = <String>[];
     if (address.isNotEmpty) parts.add(address);
+    if ((subDistrict ?? '').isNotEmpty) parts.add(subDistrict!);
+    if ((district ?? '').isNotEmpty) parts.add(district!);
     if (city.isNotEmpty) parts.add(city);
     if (state != null && state!.isNotEmpty) parts.add(state!);
-    if (country != null && country!.isNotEmpty) parts.add(country!);
+    if (country != null &&
+        country!.isNotEmpty &&
+        country!.toUpperCase() != 'ID') {
+      parts.add(country!);
+    }
     if (postcode != null && postcode!.isNotEmpty) parts.add(postcode!);
     return parts.join(', ');
   }
@@ -172,6 +204,18 @@ class CheckoutAddress {
       'billingPostcode': postcode ?? '',
       'billingPhoneNumber': phone ?? '',
       'useForShipping': useForShipping,
+      ...extensionInput(prefix: 'billing'),
+    };
+  }
+
+  /// The Indonesian extension fields for the checkout input, keyed
+  /// `${prefix}Label` / `${prefix}District` / `${prefix}SubDistrict`. Only
+  /// non-empty values are emitted so a stock server never sees them.
+  Map<String, dynamic> extensionInput({required String prefix}) {
+    return {
+      if ((label ?? '').isNotEmpty) '${prefix}Label': label,
+      if ((district ?? '').isNotEmpty) '${prefix}District': district,
+      if ((subDistrict ?? '').isNotEmpty) '${prefix}SubDistrict': subDistrict,
     };
   }
 }

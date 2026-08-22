@@ -3319,6 +3319,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shipped Qty : {qty}'**
   String accountShippedQtyValue(int qty);
+
+  /// No description provided for @addressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Address label'**
+  String get addressLabel;
+
+  /// No description provided for @addressLabelHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get addressLabelHome;
+
+  /// No description provided for @addressLabelOffice.
+  ///
+  /// In en, this message translates to:
+  /// **'Office'**
+  String get addressLabelOffice;
+
+  /// No description provided for @addressLabelOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get addressLabelOther;
+
+  /// No description provided for @addressLabelOtherHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Parents\' house'**
+  String get addressLabelOtherHint;
+
+  /// No description provided for @addressLabelRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose or enter an address label'**
+  String get addressLabelRequired;
+
+  /// No description provided for @addressRecipientName.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipient name'**
+  String get addressRecipientName;
+
+  /// No description provided for @addressRecipientNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipient name is required'**
+  String get addressRecipientNameRequired;
+
+  /// No description provided for @addressPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile number'**
+  String get addressPhone;
+
+  /// No description provided for @addressPhoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'08xxxxxxxxxx'**
+  String get addressPhoneHint;
+
+  /// No description provided for @addressPhoneInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid Indonesian mobile number (08… or +62…)'**
+  String get addressPhoneInvalid;
+
+  /// No description provided for @addressProvince.
+  ///
+  /// In en, this message translates to:
+  /// **'Province'**
+  String get addressProvince;
+
+  /// No description provided for @addressCity.
+  ///
+  /// In en, this message translates to:
+  /// **'City / Regency'**
+  String get addressCity;
+
+  /// No description provided for @addressDistrict.
+  ///
+  /// In en, this message translates to:
+  /// **'District'**
+  String get addressDistrict;
+
+  /// No description provided for @addressSubDistrict.
+  ///
+  /// In en, this message translates to:
+  /// **'Sub-district / Village'**
+  String get addressSubDistrict;
+
+  /// No description provided for @addressSelectProvince.
+  ///
+  /// In en, this message translates to:
+  /// **'Select province'**
+  String get addressSelectProvince;
+
+  /// No description provided for @addressSelectCity.
+  ///
+  /// In en, this message translates to:
+  /// **'Select city / regency'**
+  String get addressSelectCity;
+
+  /// No description provided for @addressSelectDistrict.
+  ///
+  /// In en, this message translates to:
+  /// **'Select district'**
+  String get addressSelectDistrict;
+
+  /// No description provided for @addressSelectSubDistrict.
+  ///
+  /// In en, this message translates to:
+  /// **'Select sub-district'**
+  String get addressSelectSubDistrict;
+
+  /// No description provided for @addressRegionRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select {region}'**
+  String addressRegionRequired(String region);
+
+  /// No description provided for @addressRegionsFailedToLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load regions'**
+  String get addressRegionsFailedToLoad;
+
+  /// No description provided for @addressPostcode.
+  ///
+  /// In en, this message translates to:
+  /// **'Postcode'**
+  String get addressPostcode;
+
+  /// No description provided for @addressPostcodeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Postcode must be 5 digits'**
+  String get addressPostcodeInvalid;
+
+  /// No description provided for @addressFullAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Full address'**
+  String get addressFullAddress;
+
+  /// No description provided for @addressFullAddressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Street name, house number, RT/RW, building'**
+  String get addressFullAddressHint;
+
+  /// No description provided for @addressFullAddressRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Full address is required'**
+  String get addressFullAddressRequired;
+
+  /// No description provided for @addressNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes for courier (optional)'**
+  String get addressNotes;
+
+  /// No description provided for @addressNotesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. next to the minimarket, blue gate'**
+  String get addressNotesHint;
+
+  /// No description provided for @addressSetAsPrimary.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as default address'**
+  String get addressSetAsPrimary;
+
+  /// No description provided for @addressAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Address'**
+  String get addressAdd;
+
+  /// No description provided for @addressSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Address'**
+  String get addressSave;
+
+  /// No description provided for @addressSelectSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Select address'**
+  String get addressSelectSaved;
 }
 
 class _AppLocalizationsDelegate

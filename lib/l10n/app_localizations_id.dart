@@ -18,7 +18,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get commonUnknownError => 'Unknown error';
 
   @override
-  String get commonRetry => 'Retry';
+  String get commonRetry => 'Coba lagi';
 
   @override
   String get commonTimeoutError =>
@@ -69,7 +69,7 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get commonEdit => 'Edit';
+  String get commonEdit => 'Ubah';
 
   @override
   String get authInvalidCredentials =>
@@ -624,7 +624,7 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get cartCancel => 'Cancel';
+  String get cartCancel => 'Batal';
 
   @override
   String get cartEmptyCartTitle => 'Empty Cart';
@@ -646,10 +646,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get checkoutChange => 'Change';
 
   @override
-  String get checkoutSelectBillingAddress => 'Select Billing Address';
+  String get checkoutSelectBillingAddress => 'Pilih Alamat Penagihan';
 
   @override
-  String get checkoutSelectShippingAddress => 'Select Shipping Address';
+  String get checkoutSelectShippingAddress => 'Pilih Alamat Pengiriman';
 
   @override
   String get checkoutBillingAddress => 'Billing Address';
@@ -692,7 +692,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String checkoutPhoneValue(Object phone) {
-    return 'Phone: $phone';
+    return 'Telp: $phone';
   }
 
   @override
@@ -784,7 +784,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get accountUserFallback => 'User';
 
   @override
-  String get accountBack => 'Back';
+  String get accountBack => 'Kembali';
 
   @override
   String get accountSettings => 'Settings';
@@ -805,7 +805,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get accountProductReview => 'Product Review';
 
   @override
-  String get accountAddressBook => 'Address Book';
+  String get accountAddressBook => 'Buku Alamat';
 
   @override
   String get accountEditAccount => 'Edit Account';
@@ -828,20 +828,19 @@ class AppLocalizationsId extends AppLocalizations {
       'Please select or enter a state';
 
   @override
-  String get accountAddressUpdatedSuccessfully =>
-      'Address updated successfully';
+  String get accountAddressUpdatedSuccessfully => 'Alamat berhasil diperbarui';
 
   @override
-  String get accountAddressAddedSuccessfully => 'Address added successfully';
+  String get accountAddressAddedSuccessfully => 'Alamat berhasil ditambahkan';
 
   @override
-  String get accountGoBack => 'Go back';
+  String get accountGoBack => 'Kembali';
 
   @override
-  String get accountEditAddress => 'Edit Address';
+  String get accountEditAddress => 'Ubah Alamat';
 
   @override
-  String get accountAddNewAddress => 'Add New Address';
+  String get accountAddNewAddress => 'Tambah Alamat Baru';
 
   @override
   String get accountFirstNameRequired => 'First name is required';
@@ -885,10 +884,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Change default shipping address';
 
   @override
-  String get accountUpdateAddress => 'Update Address';
+  String get accountUpdateAddress => 'Perbarui Alamat';
 
   @override
-  String get accountSaveToAddressBook => 'Save to Address Book';
+  String get accountSaveToAddressBook => 'Simpan ke Buku Alamat';
 
   @override
   String get accountPleaseLoginToWriteReview =>
@@ -937,23 +936,23 @@ class AppLocalizationsId extends AppLocalizations {
   String get accountSubmitReview => 'Submit Review';
 
   @override
-  String get accountCouldNotLoadAddresses => 'Could not load addresses';
+  String get accountCouldNotLoadAddresses => 'Gagal memuat alamat';
 
   @override
-  String get accountPleaseTryAgain => 'Please try again';
+  String get accountPleaseTryAgain => 'Silakan coba lagi';
 
   @override
-  String get accountNoAddressesSaved => 'No addresses saved';
+  String get accountNoAddressesSaved => 'Belum ada alamat tersimpan';
 
   @override
   String get accountAddAddressToGetStarted =>
-      'Add a new address to get started';
+      'Tambahkan alamat untuk mulai berbelanja';
 
   @override
   String get accountSelectAddress => 'Select Address';
 
   @override
-  String get accountSetAsDefault => 'Set as Default';
+  String get accountSetAsDefault => 'Jadikan Utama';
 
   @override
   String get accountAddressTypeHome => 'Home';
@@ -1422,14 +1421,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get accountEnterYourPassword => 'Enter your password';
 
   @override
-  String get accountDelete => 'Delete';
+  String get accountDelete => 'Hapus';
 
   @override
-  String get accountDeleteAddress => 'Delete Address';
+  String get accountDeleteAddress => 'Hapus Alamat';
 
   @override
-  String get accountDeleteAddressConfirm =>
-      'Are you sure you want to delete this address?';
+  String get accountDeleteAddressConfirm => 'Yakin ingin menghapus alamat ini?';
 
   @override
   String get accountGenderMale => 'Male';
@@ -1567,7 +1565,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get accountChannel => 'Channel';
 
   @override
-  String get accountDefault => 'Default';
+  String get accountDefault => 'Utama';
 
   @override
   String get accountStatusPaid => 'Paid';
@@ -1632,7 +1630,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get accountNoWishlistItems => 'No wishlist items';
 
   @override
-  String get accountDefaultAddresses => 'Default Addresses';
+  String get accountDefaultAddresses => 'Alamat Utama';
 
   @override
   String get accountNoProductReviewsYet => 'No product reviews yet';
@@ -1742,4 +1740,103 @@ class AppLocalizationsId extends AppLocalizations {
   String accountShippedQtyValue(int qty) {
     return 'Shipped Qty : $qty';
   }
+
+  @override
+  String get addressLabel => 'Label alamat';
+
+  @override
+  String get addressLabelHome => 'Rumah';
+
+  @override
+  String get addressLabelOffice => 'Kantor';
+
+  @override
+  String get addressLabelOther => 'Lainnya';
+
+  @override
+  String get addressLabelOtherHint => 'mis. Rumah orang tua';
+
+  @override
+  String get addressLabelRequired => 'Pilih atau isi label alamat';
+
+  @override
+  String get addressRecipientName => 'Nama penerima';
+
+  @override
+  String get addressRecipientNameRequired => 'Nama penerima wajib diisi';
+
+  @override
+  String get addressPhone => 'Nomor HP';
+
+  @override
+  String get addressPhoneHint => '08xxxxxxxxxx';
+
+  @override
+  String get addressPhoneInvalid =>
+      'Masukkan nomor HP Indonesia yang valid (08… atau +62…)';
+
+  @override
+  String get addressProvince => 'Provinsi';
+
+  @override
+  String get addressCity => 'Kota / Kabupaten';
+
+  @override
+  String get addressDistrict => 'Kecamatan';
+
+  @override
+  String get addressSubDistrict => 'Kelurahan / Desa';
+
+  @override
+  String get addressSelectProvince => 'Pilih provinsi';
+
+  @override
+  String get addressSelectCity => 'Pilih kota / kabupaten';
+
+  @override
+  String get addressSelectDistrict => 'Pilih kecamatan';
+
+  @override
+  String get addressSelectSubDistrict => 'Pilih kelurahan';
+
+  @override
+  String addressRegionRequired(String region) {
+    return 'Silakan pilih $region';
+  }
+
+  @override
+  String get addressRegionsFailedToLoad => 'Gagal memuat data wilayah';
+
+  @override
+  String get addressPostcode => 'Kode pos';
+
+  @override
+  String get addressPostcodeInvalid => 'Kode pos harus 5 digit';
+
+  @override
+  String get addressFullAddress => 'Alamat lengkap';
+
+  @override
+  String get addressFullAddressHint => 'Nama jalan, nomor rumah, RT/RW, gedung';
+
+  @override
+  String get addressFullAddressRequired => 'Alamat lengkap wajib diisi';
+
+  @override
+  String get addressNotes => 'Catatan untuk kurir (opsional)';
+
+  @override
+  String get addressNotesHint => 'mis. sebelah minimarket, pagar biru';
+
+  @override
+  String get addressSetAsPrimary => 'Jadikan alamat utama';
+
+  @override
+  String get addressAdd => 'Tambah Alamat';
+
+  @override
+  String get addressSave => 'Simpan Alamat';
+
+  @override
+  String get addressSelectSaved => 'Pilih alamat';
 }

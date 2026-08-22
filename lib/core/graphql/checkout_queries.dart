@@ -22,6 +22,9 @@ class CheckoutQueries {
             phone
             defaultAddress
             useForShipping
+            label
+            district
+            subDistrict
           }
         }
       }
@@ -121,7 +124,12 @@ class CheckoutQueries {
 }
 
 class CheckoutMutations {
-  /// Save checkout address (billing + optional shipping)
+  /// Save checkout address (billing + optional shipping).
+  ///
+  /// ⚠️ Custom extension — the input also accepts `billingLabel`,
+  /// `billingDistrict`, `billingSubDistrict` and the `shipping*` equivalents
+  /// (Indonesian label, kecamatan, kelurahan; NOT stock Bagisto) so a saved
+  /// address keeps them when it is used at checkout.
   static const String createCheckoutAddress = r'''
     mutation createCheckoutAddress($input: createCheckoutAddressInput!) {
       createCheckoutAddress(input: $input) {

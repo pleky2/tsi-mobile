@@ -4,24 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../data/models/account_models.dart';
 import '../../data/repository/account_repository.dart';
 import '../bloc/address_book_bloc.dart';
 import '../helpers/address_book_navigation_helpers.dart';
 import '../widgets/address_card.dart';
 import 'add_address_page.dart';
 
-/// Address Book Page — Figma node-id=204-4487
+/// Address Book Page.
 ///
-/// Displays all saved customer addresses with:
 ///   - Navigation bar: back arrow + "Address Book" title
-///   - List of address cards (scrollable, pull-to-refresh)
-///   - Bottom sticky "Add New Address" button
+///   - Scrollable list of [AddressCard]s with pull-to-refresh
+///   - Empty / error states
+///   - Sticky bottom "Add Address" button
 ///
-/// Each card shows:
-///   - Type tag (Home/Office) + optional "Default" badge
-///   - Name (bold) with company
-///   - Full formatted address
-///   - Action buttons: Set as Default, Edit, Delete
+/// Each card offers Set as Default (non-default cards only), Edit (opens
+/// [AddAddressPage] in edit mode) and Delete (with confirmation).
 class AddressBookPage extends StatelessWidget {
   const AddressBookPage({super.key});
 
@@ -35,10 +33,7 @@ class AddressBookPage extends StatelessWidget {
         bottom: false,
         child: Column(
           children: [
-            // ── Navigation bar ──
             _buildNavBar(context, isDark),
-
-            // ── Address list ──
             Expanded(
               child: BlocConsumer<AddressBookBloc, AddressBookState>(
                 listenWhen: (prev, curr) =>
@@ -59,7 +54,6 @@ class AddressBookPage extends StatelessWidget {
                   }
                 },
                 builder: (context, state) {
-                  // Initial + loading → full-screen spinner
                   if (state.status == AddressBookStatus.initial ||
                       state.status == AddressBookStatus.loading) {
                     return const Center(
@@ -73,8 +67,7 @@ class AddressBookPage extends StatelessWidget {
                     return _buildErrorView(context, state.errorMessage, isDark);
                   }
 
-                  if (state.addresses.isEmpty &&
-                      state.status == AddressBookStatus.loaded) {
+                  if (state.addresses.isEmpty) {
                     return _buildEmptyView(context, isDark);
                   }
 
@@ -82,8 +75,6 @@ class AddressBookPage extends StatelessWidget {
                 },
               ),
             ),
-
-            // ── Bottom "Add New Address" button ──
             _buildBottomButton(context, isDark),
           ],
         ),
@@ -91,21 +82,7 @@ class AddressBookPage extends StatelessWidget {
     );
   }
 
-  /// Address list with pull-to-refresh and mutation overlay.
-  Widget _buildAddressList(
-    BuildContext context,
-    AddressBookState state,
-    bool isDark,
-  ) {
-    return _AddressListWithScroll(
-      isDark: isDark,
-      state: state,
-      context: context,
-    );
-  }
-
   /// Navigation bar — back arrow + "Address Book" title
-  /// Figma: node-id=204:4667
   Widget _buildNavBar(BuildContext context, bool isDark) {
     final l10n = AppLocalizations.of(context)!;
 
@@ -115,7 +92,6 @@ class AddressBookPage extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 48),
       child: Row(
         children: [
-          // Back arrow with a11y
           Semantics(
             button: true,
             label: l10n.accountGoBack,
@@ -141,8 +117,6 @@ class AddressBookPage extends StatelessWidget {
               ),
             ),
           ),
-
-          // Title
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -163,15 +137,123 @@ class AddressBookPage extends StatelessWidget {
     );
   }
 
-  /// Bottom sticky "Add New Address" button
-  /// Figma: node-id=204:4660
-  Widget _buildBottomButton(BuildContext context, bool isDark) {
-    final l10n = AppLocalizations.of(context)!;
-    // Capture providers from the outer context which has access to
-    // RepositoryProvider<AccountRepository> — the BlocSelector's inner
-    // context sits below it and may not resolve the provider.
+  /// Scrollable card list with pull-to-refresh and a mutation overlay.
+  Widget _buildAddressList(
+    BuildContext context,
+    AddressBookState state,
+    bool isDark,
+  ) {
+    return Stack(
+      children: [
+        RefreshIndicator(
+          color: AppColors.primary500,
+          onRefresh: () {
+            final completer = Completer<void>();
+            context.read<AddressBookBloc>().add(
+              RefreshAddresses(completer: completer),
+            );
+            return completer.future;
+          },
+          child: ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
+            itemCount: state.addresses.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            itemBuilder: (context, index) {
+              final address = state.addresses[index];
+              return AddressCard(
+                key: ValueKey(address.id ?? index),
+                address: address,
+                onSetDefault: address.isDefault
+                    ? null
+                    : () => _setDefault(context, address),
+                onEdit: () => _openForm(context, editingAddress: address),
+                onDelete: () => _confirmDelete(context, address),
+              );
+            },
+          ),
+        ),
+        if (state.isPerformingAction)
+          Positioned.fill(
+            child: AbsorbPointer(
+              child: ColoredBox(
+                color: Colors.black12,
+                child: const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary500),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _setDefault(BuildContext context, CustomerAddress address) {
+    final numericId = address.numericId;
+    if (numericId == null || numericId <= 0) return;
+    context.read<AddressBookBloc>().add(SetDefaultAddress(address));
+  }
+
+  Future<void> _openForm(
+    BuildContext context, {
+    CustomerAddress? editingAddress,
+  }) async {
     final repository = context.read<AccountRepository>();
     final bloc = context.read<AddressBookBloc>();
+    final navigator = Navigator.of(context);
+    await refreshAddressBookAfterForm(
+      openForm: () {
+        return navigator.push<bool>(
+          MaterialPageRoute(
+            builder: (_) => RepositoryProvider.value(
+              value: repository,
+              child: BlocProvider.value(
+                value: bloc,
+                child: AddAddressPage(editingAddress: editingAddress),
+              ),
+            ),
+          ),
+        );
+      },
+      onSaved: () => bloc.add(const RefreshAddresses()),
+    );
+  }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    CustomerAddress address,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final bloc = context.read<AddressBookBloc>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.accountDeleteAddress),
+        content: Text(l10n.accountDeleteAddressConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.cartCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              l10n.accountDelete,
+              style: const TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+    final numericId = address.numericId;
+    if (confirmed == true && numericId != null && numericId > 0) {
+      bloc.add(DeleteAddress(addressId: numericId));
+    }
+  }
+
+  /// Sticky bottom "Add Address" button
+  Widget _buildBottomButton(BuildContext context, bool isDark) {
+    final l10n = AppLocalizations.of(context)!;
 
     return BlocSelector<AddressBookBloc, AddressBookState, bool>(
       selector: (state) => state.isPerformingAction,
@@ -186,33 +268,14 @@ class AddressBookPage extends StatelessWidget {
           ),
           child: SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
-              // Disable button while a mutation is in progress
-              onPressed: isPerforming
-                  ? null
-                  : () async {
-                      await refreshAddressBookAfterForm(
-                        openForm: () {
-                          return Navigator.of(selectorContext).push<bool>(
-                            MaterialPageRoute(
-                              builder: (_) => RepositoryProvider.value(
-                                value: repository,
-                                child: BlocProvider.value(
-                                  value: bloc,
-                                  child: const AddAddressPage(),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                        onSaved: () => bloc.add(const RefreshAddresses()),
-                      );
-                    },
+            child: ElevatedButton.icon(
+              onPressed: isPerforming ? null : () => _openForm(context),
+              icon: const Icon(Icons.add, size: 18),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.lime,
                 foregroundColor: AppColors.ink,
-                disabledBackgroundColor: AppColors.primary500.withAlpha(128),
-                disabledForegroundColor: AppColors.white.withAlpha(180),
+                disabledBackgroundColor: AppColors.lime.withAlpha(128),
+                disabledForegroundColor: AppColors.ink.withAlpha(140),
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -227,7 +290,7 @@ class AddressBookPage extends StatelessWidget {
                   fontSize: 14,
                 ),
               ),
-              child: Text(l10n.accountAddNewAddress),
+              label: Text(l10n.addressAdd),
             ),
           ),
         );
@@ -279,8 +342,9 @@ class AddressBookPage extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.lime,
                 foregroundColor: AppColors.ink,
+                elevation: 0,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(54),
                 ),
               ),
               child: Text(l10n.commonRetry),
@@ -291,7 +355,7 @@ class AddressBookPage extends StatelessWidget {
     );
   }
 
-  /// Empty state — wrapped in scrollable for pull-to-refresh
+  /// Empty state — scrollable so pull-to-refresh still works
   Widget _buildEmptyView(BuildContext context, bool isDark) {
     final l10n = AppLocalizations.of(context)!;
 
@@ -316,12 +380,22 @@ class AddressBookPage extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        Icons.location_off_outlined,
-                        size: 64,
-                        color: AppColors.neutral400,
+                      Container(
+                        width: 96,
+                        height: 96,
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? AppColors.neutral800
+                              : AppColors.success50,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.location_on_outlined,
+                          size: 44,
+                          color: AppColors.primary500,
+                        ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 20),
                       Text(
                         l10n.accountNoAddressesSaved,
                         style: TextStyle(
@@ -336,6 +410,7 @@ class AddressBookPage extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text(
                         l10n.accountAddAddressToGetStarted,
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: 'Roboto',
                           fontWeight: FontWeight.w400,
@@ -351,292 +426,6 @@ class AddressBookPage extends StatelessWidget {
           );
         },
       ),
-    );
-  }
-}
-
-/// Scroll navigation widget for address list
-class _AddressListWithScroll extends StatefulWidget {
-  final bool isDark;
-  final AddressBookState state;
-  final BuildContext context;
-
-  const _AddressListWithScroll({
-    required this.isDark,
-    required this.state,
-    required this.context,
-  });
-
-  @override
-  State<_AddressListWithScroll> createState() => _AddressListWithScrollState();
-}
-
-class _AddressListWithScrollState extends State<_AddressListWithScroll> {
-  final ScrollController _scrollController = ScrollController();
-  bool _canScrollUp = false;
-  bool _canScrollDown = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController.addListener(_onScroll);
-    // Initial check after first frame
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _onScroll();
-    });
-  }
-
-  @override
-  void dispose() {
-    _scrollController.removeListener(_onScroll);
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  void _onScroll() {
-    final hasScrollableContent = _scrollController.position.maxScrollExtent > 0;
-    final atTop = _scrollController.position.pixels <= 0;
-    final atBottom =
-        _scrollController.position.pixels >=
-        _scrollController.position.maxScrollExtent - 10;
-
-    setState(() {
-      _canScrollUp = hasScrollableContent && !atTop;
-      _canScrollDown = hasScrollableContent && !atBottom;
-    });
-  }
-
-  void _scrollUp() {
-    _scrollController.animateTo(
-      _scrollController.offset - 150,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
-    );
-  }
-
-  void _scrollDown() {
-    _scrollController.animateTo(
-      _scrollController.offset + 150,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Column(
-          children: [
-            // Scroll navigation arrows
-            if (widget.state.addresses.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-                child: Row(
-                  children: [
-                    // Previous arrow
-                    Opacity(
-                      opacity: _canScrollUp ? 1.0 : 0.3,
-                      child: SizedBox(
-                        height: 32,
-                        width: 32,
-                        child: Material(
-                          color: Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: _canScrollUp ? _scrollUp : null,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: widget.isDark
-                                    ? AppColors.neutral800
-                                    : AppColors.neutral100,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: widget.isDark
-                                      ? AppColors.neutral700
-                                      : AppColors.neutral200,
-                                  width: 1,
-                                ),
-                              ),
-                              child: Center(
-                                child: Icon(
-                                  Icons.arrow_upward_rounded,
-                                  size: 18,
-                                  color: widget.isDark
-                                      ? AppColors.neutral300
-                                      : AppColors.neutral700,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-
-                    // Next arrow
-                    Opacity(
-                      opacity: _canScrollDown ? 1.0 : 0.3,
-                      child: SizedBox(
-                        height: 32,
-                        width: 32,
-                        child: Material(
-                          color: Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: _canScrollDown ? _scrollDown : null,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: widget.isDark
-                                    ? AppColors.neutral800
-                                    : AppColors.neutral100,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: widget.isDark
-                                      ? AppColors.neutral700
-                                      : AppColors.neutral200,
-                                  width: 1,
-                                ),
-                              ),
-                              child: Center(
-                                child: Icon(
-                                  Icons.arrow_downward_rounded,
-                                  size: 18,
-                                  color: widget.isDark
-                                      ? AppColors.neutral300
-                                      : AppColors.neutral700,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                  ],
-                ),
-              ),
-
-            // Address list
-            Expanded(
-              child: RefreshIndicator(
-                color: AppColors.primary500,
-                onRefresh: () {
-                  // Use completer so RefreshIndicator waits for BLoC to finish
-                  final completer = Completer<void>();
-                  context.read<AddressBookBloc>().add(
-                    RefreshAddresses(completer: completer),
-                  );
-                  return completer.future;
-                },
-                child: ListView.separated(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
-                  itemCount: widget.state.addresses.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 16),
-                  itemBuilder: (context, index) {
-                    final address = widget.state.addresses[index];
-                    return AddressCard(
-                      key: ValueKey(address.id ?? index),
-                      address: address,
-                      onSetDefault: address.isDefault
-                          ? null
-                          : () {
-                              final numericId = address.numericId;
-                              if (numericId != null && numericId > 0) {
-                                context.read<AddressBookBloc>().add(
-                                  SetDefaultAddress(
-                                    addressId: numericId,
-                                    firstName: address.firstName,
-                                    lastName: address.lastName,
-                                    address: address.address,
-                                    city: address.city,
-                                    state: address.state,
-                                    country: address.country,
-                                    postcode: address.zipCode,
-                                    phone: address.phone,
-                                    email: address.email,
-                                  ),
-                                );
-                              }
-                            },
-                      onEdit: () async {
-                        final repository = context.read<AccountRepository>();
-                        final bloc = context.read<AddressBookBloc>();
-                        await refreshAddressBookAfterForm(
-                          openForm: () {
-                            return Navigator.of(context).push<bool>(
-                              MaterialPageRoute(
-                                builder: (_) => RepositoryProvider.value(
-                                  value: repository,
-                                  child: BlocProvider.value(
-                                    value: bloc,
-                                    child: AddAddressPage(
-                                      editingAddress: address,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                          onSaved: () => bloc.add(const RefreshAddresses()),
-                        );
-                      },
-                      onDelete: () async {
-                        final l10n = AppLocalizations.of(context)!;
-                        final confirmed = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: Text(l10n.accountDeleteAddress),
-                            content: Text(l10n.accountDeleteAddressConfirm),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.of(ctx).pop(false),
-                                child: Text(l10n.cartCancel),
-                              ),
-                              TextButton(
-                                onPressed: () => Navigator.of(ctx).pop(true),
-                                child: Text(
-                                  l10n.accountDelete,
-                                  style: const TextStyle(color: Colors.red),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirmed == true && context.mounted) {
-                          final numericId = address.numericId;
-                          if (numericId != null && numericId > 0) {
-                            context.read<AddressBookBloc>().add(
-                              DeleteAddress(addressId: numericId),
-                            );
-                          }
-                        }
-                      },
-                    );
-                  },
-                ),
-              ),
-            ),
-          ],
-        ),
-
-        // Mutation overlay — blocks taps while performing action
-        if (widget.state.isPerformingAction)
-          Positioned.fill(
-            child: AbsorbPointer(
-              child: ColoredBox(
-                color: Colors.black12,
-                child: const Center(
-                  child: CircularProgressIndicator(color: AppColors.primary500),
-                ),
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

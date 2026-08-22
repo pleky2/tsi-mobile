@@ -69,6 +69,10 @@ MockAddress _addressFromCheckoutInput(
     country: read('country', 'ID'),
     postcode: read('postcode', '10110'),
     phone: read('phoneNumber').isNotEmpty ? read('phoneNumber') : read('phone', ''),
+    // Indonesian extension fields (custom backend, not stock Bagisto).
+    label: read('label').isEmpty ? null : read('label'),
+    district: read('district').isEmpty ? null : read('district'),
+    subDistrict: read('subDistrict').isEmpty ? null : read('subDistrict'),
   );
 }
 
