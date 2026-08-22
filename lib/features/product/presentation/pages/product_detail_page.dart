@@ -13,6 +13,7 @@ import '../bloc/product_detail_bloc.dart';
 import '../widgets/product_image_carousel.dart';
 import '../widgets/product_info_section.dart';
 import '../widgets/product_attributes_section.dart';
+import '../widgets/product_store_section.dart';
 import '../widgets/product_action_bar.dart';
 import '../widgets/product_description_section.dart';
 import '../widgets/product_more_info_section.dart';
@@ -116,7 +117,7 @@ class _ProductDetailPageState extends State<ProductDetailPage>
   }
 }
 
-class _ProductDetailView extends StatelessWidget {
+class _ProductDetailView extends StatefulWidget {
   final String? productName;
   final String urlKey;
   final String? productId;
@@ -128,6 +129,19 @@ class _ProductDetailView extends StatelessWidget {
     this.productId,
     this.productType,
   });
+
+  @override
+  State<_ProductDetailView> createState() => _ProductDetailViewState();
+}
+
+class _ProductDetailViewState extends State<_ProductDetailView> {
+  String? get productName => widget.productName;
+  String get urlKey => widget.urlKey;
+  String? get productId => widget.productId;
+  String? get productType => widget.productType;
+
+  /// Anchor the action bar scrolls to when a store must be picked first.
+  final GlobalKey _storeSectionKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
@@ -233,6 +247,13 @@ class _ProductDetailView extends StatelessWidget {
 
                           const SizedBox(height: 32),
 
+                          // Choose Store — physical products only; renders
+                          // nothing (and no extra gap) otherwise.
+                          KeyedSubtree(
+                            key: _storeSectionKey,
+                            child: const ProductStoreSection(),
+                          ),
+
                           // Description
                           ProductDescriptionSection(product: product),
 
@@ -286,7 +307,7 @@ class _ProductDetailView extends StatelessWidget {
               if (state.status != ProductDetailStatus.loaded) {
                 return const SizedBox.shrink();
               }
-              return const ProductActionBar();
+              return ProductActionBar(storeSectionKey: _storeSectionKey);
             },
           ),
           ],
@@ -396,7 +417,7 @@ class _ProductDetailView extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.primary500,
+                                color: AppColors.lime,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -405,7 +426,7 @@ class _ProductDetailView extends StatelessWidget {
                                   fontFamily: 'Roboto',
                                   fontSize: 12,
                                   fontWeight: FontWeight.w400,
-                                  color: AppColors.white,
+                                  color: AppColors.ink,
                                 ),
                               ),
                             ),

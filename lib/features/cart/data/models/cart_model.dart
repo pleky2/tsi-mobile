@@ -208,6 +208,11 @@ class CartItemModel {
   final bool canChangeQty;
   final List<String> options;
 
+  /// The store this line ships from — custom Bagisto extension, see
+  /// `CartMutations._cartResultFields`.
+  final int? inventorySourceId;
+  final String? inventorySourceName;
+
   const CartItemModel({
     required this.id,
     required this.cartId,
@@ -224,6 +229,8 @@ class CartItemModel {
     this.productUrlKey,
     this.canChangeQty = true,
     this.options = const [],
+    this.inventorySourceId,
+    this.inventorySourceName,
   });
 
   factory CartItemModel.fromJson(Map<String, dynamic> json) {
@@ -255,7 +262,19 @@ class CartItemModel {
           ) ??
           true,
       options: _parseOptions(json['options']),
+      inventorySourceId: _parseNullableInt(
+        CartModel._read(json, 'inventorySourceId', 'inventory_source_id'),
+      ),
+      inventorySourceName:
+          CartModel._read(json, 'inventorySourceName', 'inventory_source_name')
+              as String?,
     );
+  }
+
+  static int? _parseNullableInt(dynamic value) {
+    if (value == null) return null;
+    final parsed = CartModel._parseInt(value);
+    return parsed > 0 ? parsed : null;
   }
 
   /// Parse image URL from baseImage JSON string

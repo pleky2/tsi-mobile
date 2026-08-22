@@ -87,7 +87,22 @@ Map<String, dynamic> _orderDetailNode(MockOrder order) => {
                 '_id': item.id,
                 'sku': item.sku,
                 'name': item.name,
-                'additional': null,
+                // Bagisto's JSON extension slot on order items — carries the
+                // ship-from store next to any selected-option lines.
+                'additional': (item.options.isEmpty &&
+                        item.inventorySourceId == null)
+                    ? null
+                    : {
+                        'options': [
+                          ...item.options,
+                          if (item.inventorySourceName != null)
+                            'Ships from : ${item.inventorySourceName}',
+                        ],
+                        if (item.inventorySourceId != null)
+                          'inventorySourceId': item.inventorySourceId,
+                        if (item.inventorySourceName != null)
+                          'inventorySourceName': item.inventorySourceName,
+                      },
                 'price': item.price,
                 'total': item.total,
                 'qtyOrdered': item.quantity,

@@ -445,9 +445,14 @@ const Map<String, Map<String, dynamic>> _exampleVariables = {
   'GetBookingProductByIdForType': {'id': '/api/shop/products/15'},
   'GetBookingSlots': {'id': 1, 'date': '2026-08-12'},
   'GetBookingSlotsSummary': {'id': 1, 'date': '2026-08-12'},
+  'ProductInventorySources': {'productId': 4},
 
   // Cart
-  'AddSimpleProductToCart': {'productId': 1, 'quantity': 2},
+  'AddSimpleProductToCart': {
+    'productId': 1,
+    'quantity': 2,
+    'inventorySourceId': 1,
+  },
   'AddConfigurableProductToCart': {
     'productId': 4,
     'quantity': 1,
@@ -456,6 +461,7 @@ const Map<String, Map<String, dynamic>> _exampleVariables = {
       {'color': 1},
       {'size': 8},
     ],
+    'inventorySourceId': 1,
   },
   'AddDownloadableProductToCart': {
     'productId': 13,
@@ -466,12 +472,14 @@ const Map<String, Map<String, dynamic>> _exampleVariables = {
     'productId': 11,
     'quantity': 1,
     'groupedQty': '{"8":1,"2":1}',
+    'inventorySourceId': 1,
   },
   'AddBundleProductToCart': {
     'productId': 12,
     'quantity': 1,
     'bundleOptions': '{"1":[1]}',
     'bundleOptionQty': '{"1":1}',
+    'inventorySourceId': 1,
   },
   'AddBookingProductToCart': {
     'productId': 15,
@@ -505,14 +513,6 @@ const Map<String, Map<String, dynamic>> _exampleVariables = {
       'subscribedToNewsLetter': true,
     },
   },
-  'forgotPassword': {'email': 'demo.user@example.com'},
-  'createLogout': {
-    'input': {'deviceToken': '<fcm-device-token>'},
-  },
-
-  // Checkout
-  'createCheckoutAddress': {
-    'input': {
   'customerSocialLogin': {
     'input': {
       'email': 'demo.google.user@gmail.com',
@@ -524,6 +524,14 @@ const Map<String, Map<String, dynamic>> _exampleVariables = {
       'deviceToken': '<fcm-device-token>',
     },
   },
+  'forgotPassword': {'email': 'demo.user@example.com'},
+  'createLogout': {
+    'input': {'deviceToken': '<fcm-device-token>'},
+  },
+
+  // Checkout
+  'createCheckoutAddress': {
+    'input': {
       'billingFirstName': 'Ony',
       'billingLastName': 'Arianto',
       'billingEmail': 'demo.user@example.com',

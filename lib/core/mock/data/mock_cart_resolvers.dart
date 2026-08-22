@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../mock_link.dart';
 import '../mock_store.dart';
 import 'mock_catalog.dart';
+import 'mock_inventory_sources.dart';
 
 final _store = MockStore.instance;
 
@@ -74,6 +75,31 @@ Map<String, dynamic> _addToCart(MockRequest request) {
     throw StateError('No mock product with id $productId');
   }
 
+  // Physical products must name a ship-from store; a compliant backend
+  // rejects the mutation the same way (custom inventorySourceId extension).
+  final parentType = parent['type'] as String? ?? 'simple';
+  final requiresSource = parentType != 'virtual' &&
+      parentType != 'downloadable' &&
+      parentType != 'booking';
+  final sourceId = request.intVariable('inventorySourceId');
+  Map<String, dynamic>? source;
+  if (requiresSource) {
+    if (sourceId == null) {
+      throw StateError(
+        'Please choose a store before adding this product to the cart.',
+      );
+    }
+    source = mockInventorySourceById(sourceId);
+    if (source == null || source['status'] != 1) {
+      throw StateError('The chosen store is not available.');
+    }
+    final stockCheckId = variantId ?? parent['_id'] as int;
+    if (!mockSourceHasStock(source, stockCheckId)) {
+      throw StateError('The chosen store has no stock for this product.');
+    }
+  }
+  final sourceName = source?['name'] as String?;
+
   // Configurable: price and label follow the chosen variant.
   double? priceOverride;
   var displayProduct = parent;
@@ -102,7 +128,12 @@ Map<String, dynamic> _addToCart(MockRequest request) {
         final child = mockProductByNumericId(int.tryParse(entry.key));
         final childQty = int.tryParse('${entry.value}') ?? 1;
         if (child != null && childQty > 0) {
-          _store.addToCart(product: child, quantity: childQty);
+          _store.addToCart(
+            product: child,
+            quantity: childQty,
+            inventorySourceId: sourceId,
+            inventorySourceName: sourceName,
+          );
         }
       }
       return _envelope(
@@ -136,6 +167,8 @@ Map<String, dynamic> _addToCart(MockRequest request) {
         quantity: quantity,
         options: labels,
         priceOverride: bundlePrice > 0 ? bundlePrice : null,
+        inventorySourceId: sourceId,
+        inventorySourceName: sourceName,
       );
       return _envelope(
         'createAddProductInCart',
@@ -153,6 +186,8 @@ Map<String, dynamic> _addToCart(MockRequest request) {
     variantId: variantId,
     options: _optionLabels(request),
     priceOverride: priceOverride,
+    inventorySourceId: requiresSource ? sourceId : null,
+    inventorySourceName: requiresSource ? sourceName : null,
   );
 
   return _envelope(

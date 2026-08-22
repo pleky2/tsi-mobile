@@ -769,6 +769,38 @@ $slotFields
   ''';
   }
 
+  /// PRODUCT_INVENTORY_SOURCES – the stores ("Choose Store") a product can
+  /// ship from, with per-variant availability.
+  ///
+  /// ⚠️ Custom extension — NOT part of the stock Bagisto Shop API. The shape
+  /// mirrors Bagisto's core `InventorySource` entity (admin Settings →
+  /// Inventory Sources), which the backend exposes shop-side via a schema
+  /// extension. The server must return only sources that are active
+  /// (`status = 1`) and assigned to the current channel, ordered by
+  /// `priority`. `availability` lists the product itself plus each variant.
+  static const String getProductInventorySources = r'''
+    query ProductInventorySources($productId: Int!) {
+      productInventorySources(productId: $productId) {
+        id
+        code
+        name
+        street
+        city
+        state
+        country
+        postcode
+        latitude
+        longitude
+        priority
+        status
+        availability {
+          productId
+          available
+        }
+      }
+    }
+  ''';
+
   static const String getBookingSlots = r'''
     query GetBookingSlots(
       $id: Int!
@@ -1156,6 +1188,30 @@ $slotFields
     }
   ''';
 
+  /// FLASH_SALE – the active flash sale event for the homepage.
+  ///
+  /// ⚠️ Custom extension — NOT part of the stock Bagisto Shop API; defined
+  /// mock-first for the backend team (see api-contract/). Returns the single
+  /// active event, or null when none is running. `endsAt` is an ISO datetime.
+  /// Product sale prices are the products' standard `specialPrice`, so the
+  /// section, product detail page and cart always agree on the price.
+  static String getFlashSale =
+      '''
+    $_productCoreFragment
+
+    query FlashSale {
+      flashSale {
+        id
+        title
+        banner
+        endsAt
+        products {
+          ...ProductCore
+        }
+      }
+    }
+  ''';
+
   /// GET_FILTER_PRODUCTS – filtered products
   /// Source: nextjs-commerce/src/graphql/catelog/queries/ProductFilter.ts
   static String getFilterProducts =
@@ -1188,30 +1244,6 @@ $slotFields
           hasPreviousPage
         }
         edges {
-  /// FLASH_SALE – the active flash sale event for the homepage.
-  ///
-  /// ⚠️ Custom extension — NOT part of the stock Bagisto Shop API; defined
-  /// mock-first for the backend team (see api-contract/). Returns the single
-  /// active event, or null when none is running. `endsAt` is an ISO datetime.
-  /// Product sale prices are the products' standard `specialPrice`, so the
-  /// section, product detail page and cart always agree on the price.
-  static String getFlashSale =
-      '''
-    $_productCoreFragment
-
-    query FlashSale {
-      flashSale {
-        id
-        title
-        banner
-        endsAt
-        products {
-          ...ProductCore
-        }
-      }
-    }
-  ''';
-
           node {
             ...ProductSection
           }
@@ -1318,7 +1350,11 @@ class CartMutations {
     }
   ''';
 
-  /// Shared cart fields for consistent responses
+  /// Shared cart fields for consistent responses.
+  ///
+  /// `inventorySourceId` / `inventorySourceName` echo the store a line ships
+  /// from — a custom extension mirroring the names Bagisto itself uses on
+  /// shipment items (backed by the cart item's `additional` JSON server-side).
   static const String _cartResultFields = r'''
           id
           cartToken
@@ -1352,6 +1388,8 @@ class CartMutations {
                 productUrlKey
                 canChangeQty
                 options
+                inventorySourceId
+                inventorySourceName
               }
             }
           }
@@ -1370,6 +1408,7 @@ class CartMutations {
       $productId: Int!
       $quantity: Int!
       $customizableOptions: Iterable
+      $inventorySourceId: Int
     ) {
       createAddProductInCart(
         input: {
@@ -1377,6 +1416,7 @@ class CartMutations {
           productId: $productId
           quantity: $quantity
           customizableOptions: $customizableOptions
+          inventorySourceId: $inventorySourceId
         }
       ) {
         addProductInCart {
@@ -1398,6 +1438,7 @@ class CartMutations {
       $selectedConfigurableOption: Int!
       $superAttribute: Iterable
       $customizableOptions: Iterable
+      $inventorySourceId: Int
     ) {
       createAddProductInCart(
         input: {
@@ -1407,6 +1448,7 @@ class CartMutations {
           selectedConfigurableOption: $selectedConfigurableOption
           superAttribute: $superAttribute
           customizableOptions: $customizableOptions
+          inventorySourceId: $inventorySourceId
         }
       ) {
         addProductInCart {
@@ -1456,6 +1498,7 @@ class CartMutations {
       $quantity: Int!
       $groupedQty: String
       $customizableOptions: Iterable
+      $inventorySourceId: Int
     ) {
       createAddProductInCart(
         input: {
@@ -1464,6 +1507,7 @@ class CartMutations {
           quantity: $quantity
           groupedQty: $groupedQty
           customizableOptions: $customizableOptions
+          inventorySourceId: $inventorySourceId
         }
       ) {
         addProductInCart {
@@ -1486,6 +1530,7 @@ class CartMutations {
       $bundleOptions: String
       $bundleOptionQty: String
       $customizableOptions: Iterable
+      $inventorySourceId: Int
     ) {
       createAddProductInCart(
         input: {
@@ -1495,6 +1540,7 @@ class CartMutations {
           bundleOptions: $bundleOptions
           bundleOptionQty: $bundleOptionQty
           customizableOptions: $customizableOptions
+          inventorySourceId: $inventorySourceId
         }
       ) {
         addProductInCart {
@@ -1579,6 +1625,8 @@ class CartMutations {
                 productUrlKey
                 canChangeQty
                 options
+                inventorySourceId
+                inventorySourceName
               }
             }
           }
@@ -1630,6 +1678,8 @@ class CartMutations {
                 type
                 productUrlKey
                 canChangeQty
+                inventorySourceId
+                inventorySourceName
               }
             }
           }
@@ -1682,6 +1732,8 @@ class CartMutations {
                 type
                 productUrlKey
                 canChangeQty
+                inventorySourceId
+                inventorySourceName
               }
             }
           }
@@ -1728,6 +1780,8 @@ class CartMutations {
                 type
                 productUrlKey
                 canChangeQty
+                inventorySourceId
+                inventorySourceName
               }
             }
           }
@@ -1773,6 +1827,8 @@ class CartMutations {
                 type
                 productUrlKey
                 canChangeQty
+                inventorySourceId
+                inventorySourceName
               }
             }
           }
@@ -1821,6 +1877,8 @@ class CartMutations {
                 type
                 productUrlKey
                 canChangeQty
+                inventorySourceId
+                inventorySourceName
               }
             }
           }

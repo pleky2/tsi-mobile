@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import '../../../../core/error/error_mapper.dart';
+import '../../../category/data/models/inventory_source_model.dart';
 import '../../../category/data/models/product_model.dart';
 import '../../../category/data/repository/category_repository.dart';
 
@@ -156,6 +157,25 @@ class LoadBookingSlots extends ProductDetailEvent {
   const LoadBookingSlots();
 }
 
+/// Fetches the stores the loaded product can ship from.
+class LoadInventorySources extends ProductDetailEvent {
+  const LoadInventorySources();
+}
+
+/// User picked a ship-from store in the "Choose Store" section.
+class SelectInventorySource extends ProductDetailEvent {
+  final int sourceId;
+  const SelectInventorySource(this.sourceId);
+
+  @override
+  List<Object?> get props => [sourceId];
+}
+
+/// Add-to-cart was attempted without a store — surface the inline reminder.
+class FlagStoreSelectionRequired extends ProductDetailEvent {
+  const FlagStoreSelectionRequired();
+}
+
 class ToggleDescriptionExpanded extends ProductDetailEvent {}
 
 class ToggleMoreInfoExpanded extends ProductDetailEvent {}
@@ -163,6 +183,18 @@ class ToggleMoreInfoExpanded extends ProductDetailEvent {}
 // ─── State ─────────────────────────────────────────────────────────────────
 
 enum ProductDetailStatus { initial, loading, loaded, error }
+
+/// Inline notice shown by the "Choose Store" section.
+enum StoreSelectionNotice {
+  none,
+
+  /// Add-to-cart was attempted without picking a store.
+  required,
+
+  /// The picked store lost availability (e.g. after a size change) and the
+  /// selection was reset.
+  reselect,
+}
 
 class ProductDetailState extends Equatable {
   final ProductDetailStatus status;
@@ -184,6 +216,11 @@ class ProductDetailState extends Equatable {
   final List<BookingSlotOption> bookingSlots;
   final bool isBookingSlotsLoading;
   final String? bookingSlotsError;
+  final List<InventorySourceModel> inventorySources;
+  final bool isInventorySourcesLoading;
+  final String? inventorySourcesError;
+  final int? selectedInventorySourceId;
+  final StoreSelectionNotice storeSelectionNotice;
   final bool isDescriptionExpanded;
   final bool isMoreInfoExpanded;
   final String? errorMessage;
@@ -206,6 +243,11 @@ class ProductDetailState extends Equatable {
     this.bookingSlots = const [],
     this.isBookingSlotsLoading = false,
     this.bookingSlotsError,
+    this.inventorySources = const [],
+    this.isInventorySourcesLoading = false,
+    this.inventorySourcesError,
+    this.selectedInventorySourceId,
+    this.storeSelectionNotice = StoreSelectionNotice.none,
     this.isDescriptionExpanded = false,
     this.isMoreInfoExpanded = false,
     this.errorMessage,
@@ -221,6 +263,38 @@ class ProductDetailState extends Equatable {
   String? get effectiveImageUrl {
     return selectedVariant?.baseImageUrl;
   }
+
+  /// Physical products must ship from a chosen store; virtual, downloadable
+  /// and booking products never do.
+  bool get requiresStoreSelection {
+    final p = product;
+    if (p == null) return false;
+    return !p.isVirtual && !p.isDownloadable && !p.isBooking;
+  }
+
+  /// The id store availability is checked against: the selected variant for
+  /// configurables (null while no full variant is chosen — meaning "any
+  /// variant counts"), else the product's own numeric id.
+  int? get availabilityProductId {
+    if (selectedVariantId != null) return selectedVariantId;
+    final p = product;
+    if (p == null || p.isConfigurable) return null;
+    return p.numericId ?? int.tryParse(p.id.split('/').last);
+  }
+
+  InventorySourceModel? get selectedInventorySource {
+    for (final source in inventorySources) {
+      if (source.id == selectedInventorySourceId) return source;
+    }
+    return null;
+  }
+
+  /// Whether add-to-cart must be blocked until a store is picked. An empty
+  /// store list (backend has none configured) never blocks.
+  bool get mustChooseStoreBeforeAddToCart =>
+      requiresStoreSelection &&
+      inventorySources.isNotEmpty &&
+      selectedInventorySourceId == null;
 
   ProductDetailState copyWith({
     ProductDetailStatus? status,
@@ -242,6 +316,13 @@ class ProductDetailState extends Equatable {
     List<BookingSlotOption>? bookingSlots,
     bool? isBookingSlotsLoading,
     String? bookingSlotsError,
+    List<InventorySourceModel>? inventorySources,
+    bool? isInventorySourcesLoading,
+    String? inventorySourcesError,
+    bool clearInventorySourcesError = false,
+    int? selectedInventorySourceId,
+    bool clearSelectedInventorySourceId = false,
+    StoreSelectionNotice? storeSelectionNotice,
     bool? isDescriptionExpanded,
     bool? isMoreInfoExpanded,
     String? errorMessage,
@@ -277,6 +358,16 @@ class ProductDetailState extends Equatable {
       bookingSlotsError: clearBookingSlotsError
           ? null
           : (bookingSlotsError ?? this.bookingSlotsError),
+      inventorySources: inventorySources ?? this.inventorySources,
+      isInventorySourcesLoading:
+          isInventorySourcesLoading ?? this.isInventorySourcesLoading,
+      inventorySourcesError: clearInventorySourcesError
+          ? null
+          : (inventorySourcesError ?? this.inventorySourcesError),
+      selectedInventorySourceId: clearSelectedInventorySourceId
+          ? null
+          : (selectedInventorySourceId ?? this.selectedInventorySourceId),
+      storeSelectionNotice: storeSelectionNotice ?? this.storeSelectionNotice,
       isDescriptionExpanded:
           isDescriptionExpanded ?? this.isDescriptionExpanded,
       isMoreInfoExpanded: isMoreInfoExpanded ?? this.isMoreInfoExpanded,
@@ -303,6 +394,11 @@ class ProductDetailState extends Equatable {
     bookingSlots,
     isBookingSlotsLoading,
     bookingSlotsError,
+    inventorySources,
+    isInventorySourcesLoading,
+    inventorySourcesError,
+    selectedInventorySourceId,
+    storeSelectionNotice,
     isDescriptionExpanded,
     isMoreInfoExpanded,
     errorMessage,
@@ -328,6 +424,9 @@ class ProductDetailBloc extends Bloc<ProductDetailEvent, ProductDetailState> {
     on<UpdateCustomizableOption>(_onUpdateCustomizableOption);
     on<UpdateBookingTicketQuantity>(_onUpdateBookingTicketQuantity);
     on<LoadBookingSlots>(_onLoadBookingSlots);
+    on<LoadInventorySources>(_onLoadInventorySources);
+    on<SelectInventorySource>(_onSelectInventorySource);
+    on<FlagStoreSelectionRequired>(_onFlagStoreSelectionRequired);
     on<ToggleDescriptionExpanded>(_onToggleDescriptionExpanded);
     on<ToggleMoreInfoExpanded>(_onToggleMoreInfoExpanded);
   }
@@ -377,8 +476,17 @@ class ProductDetailBloc extends Bloc<ProductDetailEvent, ProductDetailState> {
           bookingSlots: const [],
           isBookingSlotsLoading: false,
           clearBookingSlotsError: true,
+          inventorySources: const [],
+          isInventorySourcesLoading: false,
+          clearInventorySourcesError: true,
+          clearSelectedInventorySourceId: true,
+          storeSelectionNotice: StoreSelectionNotice.none,
         ),
       );
+
+      if (state.requiresStoreSelection) {
+        add(const LoadInventorySources());
+      }
     } catch (e) {
       emit(
         state.copyWith(
@@ -438,8 +546,17 @@ class ProductDetailBloc extends Bloc<ProductDetailEvent, ProductDetailState> {
           bookingSlots: const [],
           isBookingSlotsLoading: false,
           clearBookingSlotsError: true,
+          inventorySources: const [],
+          isInventorySourcesLoading: false,
+          clearInventorySourcesError: true,
+          clearSelectedInventorySourceId: true,
+          storeSelectionNotice: StoreSelectionNotice.none,
         ),
       );
+
+      if (state.requiresStoreSelection) {
+        add(const LoadInventorySources());
+      }
     } catch (e) {
       // On refresh error, keep the current product data if available
       if (currentProduct != null) {
@@ -486,6 +603,22 @@ class ProductDetailBloc extends Bloc<ProductDetailEvent, ProductDetailState> {
     }
     variant ??= state.product?.findVariant(updated);
 
+    // A different variant can have different per-store availability: when the
+    // picked store can no longer fulfil the selection, reset it so the user
+    // consciously re-chooses.
+    var clearStoreSelection = false;
+    var notice = state.storeSelectionNotice;
+    final selectedSource = state.selectedInventorySource;
+    if (selectedSource != null) {
+      final available = variantId != null
+          ? selectedSource.isAvailableForProduct(variantId)
+          : selectedSource.hasAnyAvailability;
+      if (!available) {
+        clearStoreSelection = true;
+        notice = StoreSelectionNotice.reselect;
+      }
+    }
+
     emit(
       state.copyWith(
         selectedAttributes: updated,
@@ -493,6 +626,8 @@ class ProductDetailBloc extends Bloc<ProductDetailEvent, ProductDetailState> {
         clearSelectedVariant: variant == null,
         selectedVariantId: variantId,
         clearSelectedVariantId: variantId == null,
+        clearSelectedInventorySourceId: clearStoreSelection,
+        storeSelectionNotice: notice,
       ),
     );
   }
@@ -741,6 +876,84 @@ class ProductDetailBloc extends Bloc<ProductDetailEvent, ProductDetailState> {
         ),
       );
     }
+  }
+
+  Future<void> _onLoadInventorySources(
+    LoadInventorySources event,
+    Emitter<ProductDetailState> emit,
+  ) async {
+    final product = state.product;
+    if (product == null || !state.requiresStoreSelection) return;
+
+    final productId =
+        product.numericId ?? int.tryParse(product.id.split('/').last);
+    if (productId == null || productId <= 0) return;
+
+    emit(
+      state.copyWith(
+        isInventorySourcesLoading: true,
+        clearInventorySourcesError: true,
+      ),
+    );
+
+    try {
+      final sources = await repository.getProductInventorySources(productId);
+
+      // A slower response for a previously viewed product must not clobber
+      // the current one.
+      if (state.product?.id != product.id) return;
+
+      emit(
+        state.copyWith(
+          inventorySources: sources,
+          isInventorySourcesLoading: false,
+          clearInventorySourcesError: true,
+        ),
+      );
+    } catch (e) {
+      if (state.product?.id != product.id) return;
+      emit(
+        state.copyWith(
+          inventorySources: const [],
+          isInventorySourcesLoading: false,
+          inventorySourcesError: ErrorMapper.getUserMessage(
+            e,
+            context: 'loading stores',
+          ),
+        ),
+      );
+    }
+  }
+
+  void _onSelectInventorySource(
+    SelectInventorySource event,
+    Emitter<ProductDetailState> emit,
+  ) {
+    InventorySourceModel? source;
+    for (final candidate in state.inventorySources) {
+      if (candidate.id == event.sourceId) {
+        source = candidate;
+        break;
+      }
+    }
+    if (source == null ||
+        !source.isAvailableForProduct(state.availabilityProductId)) {
+      return;
+    }
+
+    emit(
+      state.copyWith(
+        selectedInventorySourceId: event.sourceId,
+        storeSelectionNotice: StoreSelectionNotice.none,
+      ),
+    );
+  }
+
+  void _onFlagStoreSelectionRequired(
+    FlagStoreSelectionRequired event,
+    Emitter<ProductDetailState> emit,
+  ) {
+    emit(state.copyWith(storeSelectionNotice: StoreSelectionNotice.required));
   }
 
   void _onToggleDescriptionExpanded(

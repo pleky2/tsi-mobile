@@ -97,12 +97,14 @@ class CartRepository {
     int? selectedConfigurableOption,
     List<Map<String, dynamic>>? superAttribute,
     Map<String, dynamic>? customizableOptions,
+    int? inventorySourceId,
   }) async {
     debugPrint(
       '[CartRepo] addToCart: productId=$productId, qty=$quantity, '
       'links=$downloadableLinks, groupedItems=$groupedItems, bundleOptions=$bundleOptions, '
       'bookingData=$bookingData, configurableOption=$selectedConfigurableOption, '
-      'superAttribute=$superAttribute, customizableOptions=$customizableOptions',
+      'superAttribute=$superAttribute, customizableOptions=$customizableOptions, '
+      'inventorySourceId=$inventorySourceId',
     );
 
     final request = buildAddToCartRequest(
@@ -116,6 +118,7 @@ class CartRepository {
       selectedConfigurableOption: selectedConfigurableOption,
       superAttribute: superAttribute,
       customizableOptions: customizableOptions,
+      inventorySourceId: inventorySourceId,
     );
 
     debugPrint('[CartRepo] addToCart mutation: ${request.mutation}');
@@ -165,6 +168,7 @@ class CartRepository {
     int? selectedConfigurableOption,
     List<Map<String, dynamic>>? superAttribute,
     Map<String, dynamic>? customizableOptions,
+    int? inventorySourceId,
   }) {
     final Map<String, dynamic> variables = {
       'productId': productId,
@@ -215,6 +219,17 @@ class CartRepository {
       variables['customizableOptions'] = serializeCustomizableOptionsForGraphQl(
         customizableOptions,
       );
+    }
+
+    // Only the physical-product mutations declare $inventorySourceId;
+    // downloadable and booking documents would reject the variable.
+    final mutationDeclaresInventorySource =
+        mutation == CartMutations.addSimpleProductToCart ||
+        mutation == CartMutations.addConfigurableProductToCart ||
+        mutation == CartMutations.addGroupedProductToCart ||
+        mutation == CartMutations.addBundleProductToCart;
+    if (inventorySourceId != null && mutationDeclaresInventorySource) {
+      variables['inventorySourceId'] = inventorySourceId;
     }
 
     return AddToCartRequest(mutation: mutation, variables: variables);

@@ -3,6 +3,7 @@ import 'package:graphql_flutter/graphql_flutter.dart';
 import '../../../../core/graphql/queries.dart';
 import '../models/category_model.dart';
 import '../models/filter_model.dart';
+import '../models/inventory_source_model.dart';
 import '../models/product_model.dart';
 
 class CategoryRepository {
@@ -253,6 +254,34 @@ class CategoryRepository {
     );
     _logBookingAvailability(product, source: 'id:$productId');
     return product;
+  }
+
+  /// The stores a product can ship from ("Choose Store" on the detail page).
+  /// Custom Bagisto extension — see
+  /// `ProductQueries.getProductInventorySources`.
+  Future<List<InventorySourceModel>> getProductInventorySources(
+    int productId,
+  ) async {
+    final result = await client.query(
+      QueryOptions(
+        document: gql(ProductQueries.getProductInventorySources),
+        variables: {'productId': productId},
+        fetchPolicy: FetchPolicy.networkOnly,
+      ),
+    );
+
+    if (result.hasException) {
+      throw result.exception!;
+    }
+
+    final data = result.data?['productInventorySources'] as List<dynamic>? ?? [];
+    final sources = data
+        .whereType<Map<String, dynamic>>()
+        .map(InventorySourceModel.fromJson)
+        .where((source) => source.isActive)
+        .toList()
+      ..sort((a, b) => a.priority.compareTo(b.priority));
+    return sources;
   }
 
   Future<List<BookingSlotOption>> getBookingSlots({

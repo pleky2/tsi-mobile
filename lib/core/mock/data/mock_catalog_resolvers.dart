@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../mock_link.dart';
 import 'mock_catalog.dart';
+import 'mock_inventory_sources.dart';
 
 /// Decodes the `filter` variable, which the app sends as a JSON object of
 /// string values, e.g. `{"category_id":"4","color":"1,2","price":"0,500"}`.
@@ -384,6 +385,34 @@ final Map<String, MockResolver> catalogResolvers = {
       throw StateError('No mock product for ${request.variables}');
     }
     return {'product': product};
+  },
+
+  // Custom extension: the stores ("Choose Store") a product can ship from.
+  // Availability covers the product itself plus each configurable variant.
+  'ProductInventorySources': (request) {
+    final product = mockProductByNumericId(request.intVariable('productId'));
+    if (product == null) {
+      throw StateError(
+        'No mock product with id ${request.variables['productId']}',
+      );
+    }
+
+    final familyIds = <int>[product['_id'] as int];
+    final variants = product['variants'];
+    if (variants is Map) {
+      final edges = variants['edges'] as List<dynamic>? ?? const [];
+      for (final edge in edges) {
+        final variantId = (edge as Map)['node']?['_id'];
+        if (variantId is int) familyIds.add(variantId);
+      }
+    }
+
+    return {
+      'productInventorySources': [
+        for (final source in mockActiveInventorySources())
+          mockInventorySourceNode(source, familyIds),
+      ],
+    };
   },
 
   'GetRelatedProducts': (request) {

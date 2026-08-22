@@ -29,6 +29,7 @@ class AddToCart extends CartEvent {
   final int? selectedConfigurableOption; // variant ID for configurable
   final List<Map<String, dynamic>> superAttribute; // [{attrId: optionId}, ...]
   final Map<String, dynamic> customizableOptions;
+  final int? inventorySourceId; // ship-from store (physical products only)
 
   const AddToCart({
     required this.productId,
@@ -40,6 +41,7 @@ class AddToCart extends CartEvent {
     this.selectedConfigurableOption,
     this.superAttribute = const [],
     this.customizableOptions = const {},
+    this.inventorySourceId,
   });
 
   @override
@@ -53,6 +55,7 @@ class AddToCart extends CartEvent {
     selectedConfigurableOption,
     superAttribute,
     customizableOptions,
+    inventorySourceId,
   ];
 }
 
@@ -508,6 +511,7 @@ class CartBloc extends Bloc<CartEvent, CartState> {
         selectedConfigurableOption: event.selectedConfigurableOption,
         superAttribute: event.superAttribute,
         customizableOptions: event.customizableOptions,
+        inventorySourceId: event.inventorySourceId,
       );
 
       emit(

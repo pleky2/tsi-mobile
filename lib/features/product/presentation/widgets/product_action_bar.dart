@@ -12,7 +12,11 @@ import '../bloc/product_detail_bloc.dart';
 /// Figma: navigation-bar/add-to-cart component
 /// Light: neutral/50 bg | Dark: neutral/800 bg
 class ProductActionBar extends StatelessWidget {
-  const ProductActionBar({super.key});
+  /// Context anchor of the "Choose Store" section, so a blocked add-to-cart
+  /// can scroll it into view.
+  final GlobalKey? storeSectionKey;
+
+  const ProductActionBar({super.key, this.storeSectionKey});
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +115,7 @@ class ProductActionBar extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         decoration: BoxDecoration(
-                          color: AppColors.primary500,
+                          color: AppColors.lime,
                           borderRadius: BorderRadius.circular(54),
                         ),
                         alignment: Alignment.center,
@@ -121,7 +125,7 @@ class ProductActionBar extends StatelessWidget {
                             fontFamily: 'Roboto',
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.white,
+                            color: AppColors.ink,
                           ),
                         ),
                       ),
@@ -143,6 +147,25 @@ class ProductActionBar extends StatelessWidget {
 
     final productId =
         product.numericId ?? int.tryParse(product.id.split('/').last) ?? 0;
+
+    // Physical products ship from a consciously chosen store: block both
+    // Add to Cart and Buy Now until one is picked, scrolling the section
+    // into view with its inline reminder instead of a silent disabled button.
+    if (productState.mustChooseStoreBeforeAddToCart) {
+      context.read<ProductDetailBloc>().add(const FlagStoreSelectionRequired());
+      final sectionContext = storeSectionKey?.currentContext;
+      if (sectionContext != null) {
+        Scrollable.ensureVisible(
+          sectionContext,
+          duration: const Duration(milliseconds: 300),
+          alignment: 0.1,
+        );
+      }
+      return;
+    }
+    final inventorySourceId = productState.requiresStoreSelection
+        ? productState.selectedInventorySourceId
+        : null;
 
     final customizableOptions = _buildCustomizableOptionsPayload(
       context: context,
@@ -182,6 +205,7 @@ class ProductActionBar extends StatelessWidget {
           quantity: 1,
           groupedItems: groupedItems,
           customizableOptions: customizableOptions,
+          inventorySourceId: inventorySourceId,
         ),
       );
     } else if (product.isBooking) {
@@ -280,6 +304,7 @@ class ProductActionBar extends StatelessWidget {
           quantity: 1,
           bundleOptions: bundleOptions,
           customizableOptions: customizableOptions,
+          inventorySourceId: inventorySourceId,
         ),
       );
     } else if (product.isConfigurable) {
@@ -307,6 +332,7 @@ class ProductActionBar extends StatelessWidget {
             productId: variantNumericId,
             quantity: productState.quantity,
             customizableOptions: customizableOptions,
+            inventorySourceId: inventorySourceId,
           ),
         );
         return;
@@ -335,6 +361,7 @@ class ProductActionBar extends StatelessWidget {
           selectedConfigurableOption: variantId,
           superAttribute: superAttribute,
           customizableOptions: customizableOptions,
+          inventorySourceId: inventorySourceId,
         ),
       );
     } else if (product.type == 'downloadable') {
@@ -368,12 +395,13 @@ class ProductActionBar extends StatelessWidget {
         ),
       );
     } else {
-      // Simple or Virtual
+      // Simple or Virtual — inventorySourceId is already null for virtual
       context.read<CartBloc>().add(
         AddToCart(
           productId: productId,
           quantity: productState.quantity,
           customizableOptions: customizableOptions,
+          inventorySourceId: inventorySourceId,
         ),
       );
     }

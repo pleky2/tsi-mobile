@@ -10,6 +10,7 @@ import 'package:bagisto_flutter/features/category/data/repository/category_repos
 import 'package:bagisto_flutter/features/checkout/data/repository/checkout_repository.dart';
 import 'package:bagisto_flutter/features/home/data/repository/home_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:graphql_flutter/graphql_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Exercises the mock backend through the real client stack (links + cache),
@@ -37,7 +38,6 @@ void main() {
     expect(first.urlKey, isNotEmpty);
   });
 
-  test('category listing and product detail resolve', () async {
   test('flash sale returns an active event of discounted products', () async {
     final repository = HomeRepository(client: GraphQLClientProvider.client.value);
 
@@ -55,6 +55,7 @@ void main() {
     );
   });
 
+  test('category listing and product detail resolve', () async {
     final repository =
         CategoryRepository(client: GraphQLClientProvider.client.value);
 
@@ -88,7 +89,8 @@ void main() {
     cart.updateToken(token.sessionToken, isGuest: true);
 
     // Aurora Wireless Headphones: $199 list, $149 special.
-    var state = await cart.addToCart(productId: 1, quantity: 2);
+    var state =
+        await cart.addToCart(productId: 1, quantity: 2, inventorySourceId: 1);
     expect(state.items, hasLength(1));
     expect(state.items.first.quantity, 2);
     expect(state.subtotal, 298);
@@ -122,11 +124,90 @@ void main() {
         {'color': 1},
         {'size': 8},
       ],
+      inventorySourceId: 1,
     );
 
     expect(state.items, hasLength(1));
     expect(state.items.first.price, 24);
     expect(state.items.first.options, isNotEmpty);
+  });
+
+  test('product inventory sources expose per-variant availability', () async {
+    final repository =
+        CategoryRepository(client: GraphQLClientProvider.client.value);
+
+    final sources = await repository.getProductInventorySources(4);
+
+    // Only active sources, in priority order — the inactive Surabaya store
+    // must never surface.
+    expect(sources.map((s) => s.code).toList(),
+        ['jakarta-flagship', 'bekasi', 'bandung']);
+
+    final jakarta = sources[0];
+    final bekasi = sources[1];
+    final bandung = sources[2];
+
+    // Variant 103 (Black / L): Bekasi carries no L sizes, Bandung only L.
+    expect(jakarta.isAvailableForProduct(103), isTrue);
+    expect(bekasi.isAvailableForProduct(103), isFalse);
+    expect(bandung.isAvailableForProduct(103), isTrue);
+    expect(bandung.isAvailableForProduct(101), isFalse);
+
+    // No variant chosen yet → "any variant in stock" semantics.
+    expect(bekasi.isAvailableForProduct(null), isTrue);
+    expect(jakarta.addressLine, contains('Jakarta'));
+  });
+
+  test('physical add-to-cart requires a store and keeps lines per store',
+      () async {
+    MockStore.instance.resetSession();
+    final cart = CartRepository(client: GraphQLClientProvider.client.value);
+    final token = await cart.createCartToken();
+    cart.updateToken(token.sessionToken, isGuest: true);
+
+    // No store → the backend (and the mock) reject the mutation.
+    await expectLater(
+      cart.addToCart(productId: 1, quantity: 1),
+      throwsA(isA<OperationException>()),
+    );
+
+    // A store with no stock for the product is rejected too (Bekasi has no
+    // Vertex action camera, product 3).
+    await expectLater(
+      cart.addToCart(productId: 3, quantity: 1, inventorySourceId: 2),
+      throwsA(isA<OperationException>()),
+    );
+
+    // Same product from two stores stays two separate lines, each echoing
+    // its ship-from store.
+    var state =
+        await cart.addToCart(productId: 1, quantity: 1, inventorySourceId: 1);
+    state =
+        await cart.addToCart(productId: 1, quantity: 1, inventorySourceId: 2);
+    expect(state.items, hasLength(2));
+    expect(state.items.map((i) => i.inventorySourceId).toSet(), {1, 2});
+    expect(state.items.first.inventorySourceName, 'Jakarta Flagship Store');
+
+    // Re-adding from the same store merges into the existing line.
+    state =
+        await cart.addToCart(productId: 1, quantity: 2, inventorySourceId: 1);
+    expect(state.items, hasLength(2));
+    expect(
+      state.items.firstWhere((i) => i.inventorySourceId == 1).quantity,
+      3,
+    );
+
+    // Downloadable products never ship — no store needed.
+    state = await cart.addToCart(
+      productId: 13,
+      quantity: 1,
+      downloadableLinks: ['1'],
+    );
+    expect(state.items, hasLength(3));
+    expect(
+      state.items.firstWhere((i) => i.type == 'downloadable').inventorySourceId,
+      isNull,
+    );
   });
 
   test('login exposes the account dashboard, and a bad login is rejected',
@@ -171,12 +252,42 @@ void main() {
     );
   });
 
+  test('google social sign-in registers-or-logs-in and rejects bad accounts',
+      () async {
+    MockStore.instance.resetSession();
+    final auth = AuthRepository(client: GraphQLClientProvider.client.value);
+
+    final login = await auth.socialLogin(
+      email: 'demo.google.user@gmail.com',
+      firstName: 'Demo',
+      lastName: 'Google User',
+      signUpType: 'google',
+      providerUserId: 'google-uid-1001',
+      idToken: 'mock-google-id-token',
+    );
+    expect(login.success, isTrue);
+    expect(login.token, isNotNull);
+    expect(MockStore.instance.customer?.email, 'demo.google.user@gmail.com');
+    expect(MockStore.instance.customer?.firstName, 'Demo');
+
+    await expectLater(
+      auth.socialLogin(
+        email: 'invalid@example.com',
+        firstName: 'Bad',
+        lastName: 'Actor',
+        signUpType: 'google',
+        providerUserId: 'google-uid-666',
+      ),
+      throwsA(isA<AuthException>()),
+    );
+  });
+
   test('checkout turns a cart into an order and empties it', () async {
     MockStore.instance.resetSession();
     final cart = CartRepository(client: GraphQLClientProvider.client.value);
     final token = await cart.createCartToken();
     cart.updateToken(token.sessionToken, isGuest: true);
-    await cart.addToCart(productId: 5, quantity: 1);
+    await cart.addToCart(productId: 5, quantity: 1, inventorySourceId: 1);
 
     final checkout = CheckoutRepository(
       client: GraphQLClientProvider.client.value,
@@ -239,33 +350,3 @@ void main() {
     expect(missing, isEmpty, reason: 'operations with no mock resolver');
   });
 }
-  test('google social sign-in registers-or-logs-in and rejects bad accounts',
-      () async {
-    MockStore.instance.resetSession();
-    final auth = AuthRepository(client: GraphQLClientProvider.client.value);
-
-    final login = await auth.socialLogin(
-      email: 'demo.google.user@gmail.com',
-      firstName: 'Demo',
-      lastName: 'Google User',
-      signUpType: 'google',
-      providerUserId: 'google-uid-1001',
-      idToken: 'mock-google-id-token',
-    );
-    expect(login.success, isTrue);
-    expect(login.token, isNotNull);
-    expect(MockStore.instance.customer?.email, 'demo.google.user@gmail.com');
-    expect(MockStore.instance.customer?.firstName, 'Demo');
-
-    await expectLater(
-      auth.socialLogin(
-        email: 'invalid@example.com',
-        firstName: 'Bad',
-        lastName: 'Actor',
-        signUpType: 'google',
-        providerUserId: 'google-uid-666',
-      ),
-      throwsA(isA<AuthException>()),
-    );
-  });
-

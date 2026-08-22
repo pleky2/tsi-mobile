@@ -61,14 +61,17 @@ class MockStore {
 
   int _nextCartItemId = 1;
 
-  /// Adds a product, merging with an existing line when the variant and
-  /// options match.
+  /// Adds a product, merging with an existing line when the variant, options
+  /// and ship-from store match — the same product from two stores stays two
+  /// separate lines.
   MockCartItem addToCart({
     required Map<String, dynamic> product,
     required int quantity,
     int? variantId,
     List<String> options = const [],
     double? priceOverride,
+    int? inventorySourceId,
+    String? inventorySourceName,
   }) {
     final resolvedPrice = priceOverride ??
         (((product['specialPrice'] as num?) ?? 0) > 0
@@ -78,6 +81,7 @@ class MockStore {
     final existing = cartItems.where((item) =>
         item.productId == (product['_id'] as int) &&
         item.variantId == variantId &&
+        item.inventorySourceId == inventorySourceId &&
         item.options.join('|') == options.join('|'));
 
     if (existing.isNotEmpty) {
@@ -97,6 +101,8 @@ class MockStore {
       price: resolvedPrice,
       quantity: quantity,
       options: options,
+      inventorySourceId: inventorySourceId,
+      inventorySourceName: inventorySourceName,
     );
     cartItems.add(item);
     return item;
@@ -424,6 +430,8 @@ class MockCartItem {
     required this.price,
     required this.quantity,
     this.options = const [],
+    this.inventorySourceId,
+    this.inventorySourceName,
   });
 
   final int id;
@@ -437,6 +445,11 @@ class MockCartItem {
   final double price;
   int quantity;
   final List<String> options;
+
+  /// The store this line ships from (custom extension; null for lines that
+  /// never ship — virtual, downloadable, booking).
+  final int? inventorySourceId;
+  final String? inventorySourceName;
 
   double get total => price * quantity;
 
@@ -456,6 +469,8 @@ class MockCartItem {
         price: price,
         quantity: quantity,
         options: options,
+        inventorySourceId: inventorySourceId,
+        inventorySourceName: inventorySourceName,
       );
 
   Map<String, dynamic> toNode(int cartId) => {
@@ -481,6 +496,8 @@ class MockCartItem {
         'productUrlKey': urlKey,
         'canChangeQty': type != 'downloadable' && type != 'booking',
         'options': options,
+        'inventorySourceId': inventorySourceId,
+        'inventorySourceName': inventorySourceName,
       };
 }
 

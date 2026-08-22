@@ -319,7 +319,7 @@ class _CartPageState extends State<CartPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               decoration: BoxDecoration(
-                color: AppColors.primary500,
+                color: AppColors.lime,
                 borderRadius: BorderRadius.circular(54),
               ),
               child: Text(
@@ -328,7 +328,7 @@ class _CartPageState extends State<CartPage> {
                   fontFamily: 'Roboto',
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.white,
+                  color: AppColors.ink,
                 ),
               ),
             ),
@@ -440,6 +440,40 @@ class _CartPageState extends State<CartPage> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
+
+                      // Ship-from store (read-only — changing it means
+                      // re-adding the item from the product page)
+                      if ((item.inventorySourceName ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.storefront_outlined,
+                              size: 14,
+                              color: isDark
+                                  ? AppColors.neutral400
+                                  : AppColors.neutral500,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                AppLocalizations.of(context)!
+                                    .cartShipsFrom(item.inventorySourceName!),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Roboto',
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w400,
+                                  color: isDark
+                                      ? AppColors.neutral400
+                                      : AppColors.neutral500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 8),
 
                       // Price row: "$price x N Units" and "$total"
@@ -1300,7 +1334,7 @@ class _CartPageState extends State<CartPage> {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.primary500,
+                  color: AppColors.lime,
                   borderRadius: BorderRadius.circular(54),
                 ),
                 alignment: Alignment.center,
@@ -1310,7 +1344,7 @@ class _CartPageState extends State<CartPage> {
                     fontFamily: 'Roboto',
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.white,
+                    color: AppColors.ink,
                   ),
                 ),
               ),
