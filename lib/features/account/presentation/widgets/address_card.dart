@@ -2,14 +2,13 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/models/account_models.dart';
 import '../../../../l10n/app_localizations.dart';
+import 'address_summary.dart';
 
-/// Address card widget — Figma "billing" component (node-id=204:4494)
+/// Address book card.
 ///
-/// Displays a single customer address in a rounded neutral/100 card:
-///   - Address type badge(s): "Home"/"Office" + optional "Default"
-///   - Full name (with company in parentheses)
-///   - Formatted address line
-///   - Action buttons: "Set as Default" (if not default), "Edit", "Delete"
+/// Label chip + default badge, recipient · phone, the formatted address, and
+/// a row of text actions: Set as Default (hidden on the default address),
+/// Edit, Delete. Pass `null` for an action to hide it.
 class AddressCard extends StatelessWidget {
   final CustomerAddress address;
   final VoidCallback? onSetDefault;
@@ -28,135 +27,101 @@ class AddressCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final showActions =
+        (!address.isDefault && onSetDefault != null) ||
+        onEdit != null ||
+        onDelete != null;
 
     return Semantics(
       label:
-          'Address for ${address.fullName}${address.isDefault ? ', ${l10n.accountDefault}' : ''}',
+          'Address for ${address.recipientName}'
+          '${address.isDefault ? ', ${l10n.accountDefault}' : ''}',
       container: true,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.neutral800 : AppColors.neutral100,
-          borderRadius: BorderRadius.circular(10),
+          color: isDark ? AppColors.neutral800 : AppColors.neutral50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: address.isDefault
+                ? AppColors.lime
+                : (isDark ? AppColors.neutral700 : AppColors.neutral200),
+            width: address.isDefault ? 1.5 : 1,
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Tags row: address type + default badge ──
-            _buildTagsRow(l10n, isDark),
-
-            const SizedBox(height: 12),
-
-            // ── Name (bold) with overflow protection ──
-            Text(
-              address.fullName,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'Roboto',
-                fontWeight: FontWeight.w700,
-                fontSize: 16,
-                color: isDark ? AppColors.neutral200 : AppColors.neutral900,
-              ),
+            AddressSummary(
+              label: address.label,
+              isDefault: address.isDefault,
+              defaultBadgeText: l10n.accountDefault,
+              recipientName: address.recipientName,
+              phone: address.phone,
+              addressText: address.formattedAddress,
             ),
-
-            const SizedBox(height: 6),
-
-            // ── Full address ──
-            Text(
-              address.formattedAddress,
-              style: TextStyle(
-                fontFamily: 'Roboto',
-                fontWeight: FontWeight.w400,
-                fontSize: 16,
-                height: 1.4,
-                color: isDark ? AppColors.neutral300 : AppColors.neutral900,
+            if (showActions) ...[
+              const SizedBox(height: 12),
+              Divider(
+                height: 1,
+                color: isDark ? AppColors.neutral700 : AppColors.neutral200,
               ),
-            ),
-
-            const SizedBox(height: 12),
-
-            // ── Action buttons row ──
-            _buildActionsRow(l10n, isDark),
+              const SizedBox(height: 4),
+              _buildActionsRow(l10n),
+            ],
           ],
         ),
       ),
     );
   }
 
-  /// Tags row: address type badge + optional "Default" badge
-  /// Figma: node-id=204:5047
-  Widget _buildTagsRow(AppLocalizations l10n, bool isDark) {
-    final typeLabel = _addressTypeLabel(l10n);
-
-    return Row(
-      children: [
-        // Address type tag (Home / Office / etc.)
-        if (typeLabel.isNotEmpty) _buildTag(typeLabel, isDark),
-
-        if (typeLabel.isNotEmpty && address.isDefault) const SizedBox(width: 4),
-
-        // "Default" tag — only shown when address is default
-        if (address.isDefault) _buildTag(l10n.accountDefault, isDark),
-      ],
-    );
-  }
-
-  /// Single tag chip
-  Widget _buildTag(String label, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.neutral700 : AppColors.white,
-        border: Border.all(
-          color: isDark ? AppColors.neutral600 : AppColors.neutral200,
-          width: 1,
-        ),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontFamily: 'Roboto',
-          fontWeight: FontWeight.w400,
-          fontSize: 12,
-          color: isDark ? AppColors.neutral200 : AppColors.neutral900,
-        ),
-      ),
-    );
-  }
-
   /// Action buttons: Set as Default | Edit | Delete
-  /// Figma: node-id=204:5134
-  Widget _buildActionsRow(AppLocalizations l10n, bool isDark) {
+  Widget _buildActionsRow(AppLocalizations l10n) {
     return Wrap(
-      spacing: 24,
-      runSpacing: 8,
+      spacing: 20,
+      runSpacing: 4,
       children: [
-        // Show "Set as Default" only if NOT already default
         if (!address.isDefault && onSetDefault != null)
-          _buildActionButton(l10n.accountSetAsDefault, onSetDefault!),
-
-        if (onEdit != null) _buildActionButton(l10n.commonEdit, onEdit!),
-
+          _ActionButton(
+            label: l10n.accountSetAsDefault,
+            icon: Icons.check_circle_outline,
+            onTap: onSetDefault!,
+          ),
+        if (onEdit != null)
+          _ActionButton(
+            label: l10n.commonEdit,
+            icon: Icons.edit_outlined,
+            onTap: onEdit!,
+          ),
         if (onDelete != null)
-          _buildActionButton(
-            l10n.accountDelete,
-            onDelete!,
+          _ActionButton(
+            label: l10n.accountDelete,
+            icon: Icons.delete_outline,
+            onTap: onDelete!,
             isDestructive: true,
           ),
       ],
     );
   }
+}
 
-  /// Single text action button — bold primary/500 text with Material ripple
-  Widget _buildActionButton(
-    String label,
-    VoidCallback onTap, {
-    bool isDestructive = false,
-  }) {
-    final color = isDestructive ? Colors.red : AppColors.primary500;
+class _ActionButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool isDestructive;
+
+  const _ActionButton({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.isDestructive = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isDestructive ? Colors.red.shade600 : AppColors.primary500;
     return Semantics(
       button: true,
       label: label,
@@ -170,38 +135,25 @@ class AddressCard extends StatelessWidget {
           highlightColor: color.withAlpha(15),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'Roboto',
-                fontWeight: FontWeight.w700,
-                fontSize: 14,
-                color: color,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 16, color: color),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: 'Roboto',
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    color: color,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
       ),
     );
-  }
-
-  /// Derive address type label from addressType field.
-  /// Returns empty string if no type is set (instead of assuming "Home").
-  String _addressTypeLabel(AppLocalizations l10n) {
-    final type = address.addressType?.trim() ?? '';
-    if (type.isEmpty) return '';
-    final lower = type.toLowerCase();
-    switch (lower) {
-      case 'home':
-        return l10n.accountAddressTypeHome;
-      case 'office':
-      case 'work':
-        return l10n.accountAddressTypeOffice;
-      case 'customer':
-        return l10n.accountAddressTypeCustomer;
-      default:
-        // Capitalize fallback
-        return type[0].toUpperCase() + type.substring(1).toLowerCase();
-    }
   }
 }

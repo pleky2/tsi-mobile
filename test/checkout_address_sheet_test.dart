@@ -566,7 +566,7 @@ void main() {
 
       expect(find.text('Add New Address'), findsOneWidget);
 
-      await tester.tap(find.text('Paul Doe'));
+      await tester.tap(find.textContaining('Paul Doe'));
       await tester.pump();
 
       await tester.tap(find.text('Add New Address'));

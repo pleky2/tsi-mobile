@@ -892,6 +892,7 @@ class _CheckoutPageViewState extends State<_CheckoutPageView> {
               phoneLabelBuilder: AppLocalizations.of(
                 pageContext,
               )!.checkoutPhoneValue,
+              defaultBadgeText: AppLocalizations.of(pageContext)!.accountDefault,
               onAddressSelected: (address) {
                 Navigator.pop(ctx);
                 _applySavedAddressSelection(
