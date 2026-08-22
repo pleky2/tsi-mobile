@@ -255,6 +255,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get productSelectOptionsFirst => 'Please select product options first';
 
   @override
+  String get homeFlashSale => 'Flash Sale';
+
+  @override
+  String get authOrDivider => 'Or';
+
+  @override
+  String get authContinueWithGoogle => 'Continue with Google';
+
+  @override
+  String get footerPayments => 'Available Payments';
+
+  @override
+  String get footerShipping => 'Shipping Options';
+
+  @override
+  String get footerStores => 'Our Stores';
+
+  @override
+  String get productChooseStore => 'Choose Store';
+
+  @override
+  String get productChooseStoreDescription =>
+      'This step determines which store dispatches your order, for an accurate shipping estimate.';
+
+  @override
+  String get productStoreAvailable => 'Available';
+
+  @override
+  String get productStoreUnavailable => 'Unavailable';
+
+  @override
+  String get productChooseStoreFirst => 'Please choose a store first';
+
+  @override
+  String get productStoreReselect =>
+      'Store availability changed — please choose a store again';
+
+  @override
+  String get productStoresFailedToLoad => 'Couldn\'t load stores';
+
+  @override
+  String cartShipsFrom(String storeName) {
+    return 'Ships from $storeName';
+  }
+
+  @override
   String get productBookingBookTable => 'Book a Table *';
 
   @override

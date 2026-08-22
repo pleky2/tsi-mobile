@@ -1,0 +1,17 @@
+{
+  "@@locale": "id",
+  "homeFlashSale": "Flash Sale",
+  "authOrDivider": "atau",
+  "authContinueWithGoogle": "Lanjutkan dengan Google",
+  "footerPayments": "Metode Pembayaran",
+  "footerShipping": "Opsi Pengiriman",
+  "footerStores": "Cabang Kami",
+  "productChooseStore": "Pilih Toko",
+  "productChooseStoreDescription": "Tahap ini diperlukan untuk menentukan toko pengirim dan estimasi biaya pengiriman secara tepat.",
+  "productStoreAvailable": "Tersedia",
+  "productStoreUnavailable": "Tidak Tersedia",
+  "productChooseStoreFirst": "Pilih toko terlebih dahulu",
+  "productStoreReselect": "Ketersediaan berubah — silakan pilih toko lagi",
+  "productStoresFailedToLoad": "Gagal memuat daftar toko",
+  "cartShipsFrom": "Dikirim dari {storeName}"
+}

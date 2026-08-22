@@ -45,6 +45,13 @@ const List<Map<String, dynamic>> mockLocales = [
     'name': 'العربية',
     'direction': 'rtl',
   },
+  {
+    'id': '/api/shop/locales/7',
+    '_id': 7,
+    'code': 'id',
+    'name': 'Bahasa Indonesia',
+    'direction': 'ltr',
+  },
 ];
 
 /// Currencies the mock channel advertises.

@@ -10,6 +10,7 @@ import 'app_localizations_de.dart';
 import 'app_localizations_en.dart';
 import 'app_localizations_es.dart';
 import 'app_localizations_fr.dart';
+import 'app_localizations_id.dart';
 import 'app_localizations_it.dart';
 import 'app_localizations_nl.dart';
 import 'app_localizations_ru.dart';
@@ -107,6 +108,7 @@ abstract class AppLocalizations {
     Locale('en'),
     Locale('es'),
     Locale('fr'),
+    Locale('id'),
     Locale('it'),
     Locale('nl'),
     Locale('ru'),
@@ -545,6 +547,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please select product options first'**
   String get productSelectOptionsFirst;
+
+  /// No description provided for @homeFlashSale.
+  ///
+  /// In en, this message translates to:
+  /// **'Flash Sale'**
+  String get homeFlashSale;
+
+  /// No description provided for @authOrDivider.
+  ///
+  /// In en, this message translates to:
+  /// **'Or'**
+  String get authOrDivider;
+
+  /// No description provided for @authContinueWithGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google'**
+  String get authContinueWithGoogle;
+
+  /// No description provided for @footerPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Available Payments'**
+  String get footerPayments;
+
+  /// No description provided for @footerShipping.
+  ///
+  /// In en, this message translates to:
+  /// **'Shipping Options'**
+  String get footerShipping;
+
+  /// No description provided for @footerStores.
+  ///
+  /// In en, this message translates to:
+  /// **'Our Stores'**
+  String get footerStores;
+
+  /// No description provided for @productChooseStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Store'**
+  String get productChooseStore;
+
+  /// No description provided for @productChooseStoreDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'This step determines which store dispatches your order, for an accurate shipping estimate.'**
+  String get productChooseStoreDescription;
+
+  /// No description provided for @productStoreAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get productStoreAvailable;
+
+  /// No description provided for @productStoreUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get productStoreUnavailable;
+
+  /// No description provided for @productChooseStoreFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose a store first'**
+  String get productChooseStoreFirst;
+
+  /// No description provided for @productStoreReselect.
+  ///
+  /// In en, this message translates to:
+  /// **'Store availability changed — please choose a store again'**
+  String get productStoreReselect;
+
+  /// No description provided for @productStoresFailedToLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load stores'**
+  String get productStoresFailedToLoad;
+
+  /// No description provided for @cartShipsFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Ships from {storeName}'**
+  String cartShipsFrom(String storeName);
 
   /// No description provided for @productBookingBookTable.
   ///
@@ -3251,6 +3337,7 @@ class _AppLocalizationsDelegate
     'en',
     'es',
     'fr',
+    'id',
     'it',
     'nl',
     'ru',
@@ -3275,6 +3362,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
       return AppLocalizationsEs();
     case 'fr':
       return AppLocalizationsFr();
+    case 'id':
+      return AppLocalizationsId();
     case 'it':
       return AppLocalizationsIt();
     case 'nl':

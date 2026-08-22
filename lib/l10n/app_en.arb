@@ -114,6 +114,27 @@
   "accountMoveToCart": "Move to Cart",
   "productBuyNow": "Buy Now",
   "productSelectOptionsFirst": "Please select product options first",
+  "homeFlashSale": "Flash Sale",
+  "authOrDivider": "Or",
+  "authContinueWithGoogle": "Continue with Google",
+  "footerPayments": "Available Payments",
+  "footerShipping": "Shipping Options",
+  "footerStores": "Our Stores",
+  "productChooseStore": "Choose Store",
+  "productChooseStoreDescription": "This step determines which store dispatches your order, for an accurate shipping estimate.",
+  "productStoreAvailable": "Available",
+  "productStoreUnavailable": "Unavailable",
+  "productChooseStoreFirst": "Please choose a store first",
+  "productStoreReselect": "Store availability changed — please choose a store again",
+  "productStoresFailedToLoad": "Couldn't load stores",
+  "cartShipsFrom": "Ships from {storeName}",
+  "@cartShipsFrom": {
+    "placeholders": {
+      "storeName": {
+        "type": "String"
+      }
+    }
+  },
   "productBookingBookTable": "Book a Table *",
   "productBookingSelectDateRequired": "Select date *",
   "productBookingSelectSlotRequired": "Select slot *",
