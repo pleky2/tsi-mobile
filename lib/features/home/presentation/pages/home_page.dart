@@ -1,8 +1,6 @@
 import 'dart:convert';
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../core/error/error_mapper.dart';
 import '../../../../core/constants/api_constants.dart';
@@ -16,10 +14,12 @@ import '../../../category/data/repository/category_repository.dart';
 import '../../../cart/presentation/bloc/cart_bloc.dart';
 import '../../../search/presentation/pages/search_page.dart';
 import '../bloc/home_bloc.dart';
+import 'flash_sale_all_page.dart';
 import '../widgets/category_carousel.dart';
+import '../widgets/flash_sale_section.dart';
+import '../widgets/home_footer_section.dart';
 import '../widgets/image_carousel.dart';
 import '../widgets/product_card_large.dart';
-import '../widgets/product_card_small.dart';
 import '../widgets/recently_viewed_products_section.dart';
 import '../widgets/section_header.dart';
 import '../widgets/static_content_widget.dart';
@@ -324,14 +324,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     // Bagisto logo + text
                     Row(
                       children: [
-                        SvgPicture.asset(
-                          'assets/images/bagisto_logo.svg',
-                          width: 20,
-                          height: 20,
+                        Image.asset(
+                          'assets/images/tsi_logo_mark.png',
+                          height: 22,
+                          fit: BoxFit.contain,
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          'bagisto',
+                          'TSI Sports',
                           style: TextStyle(
                             fontFamily: 'Montserrat',
                             fontWeight: FontWeight.w700,
@@ -411,8 +411,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ElevatedButton(
               onPressed: () => context.read<HomeBloc>().add(const LoadHome()),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary500,
-                foregroundColor: AppColors.white,
+                backgroundColor: AppColors.lime,
+                foregroundColor: AppColors.ink,
               ),
               child: Text(l10n.commonRetry),
             ),
@@ -443,7 +443,29 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // The API returns sections in sortOrder, so we render them in that order
     final List<Widget> sections = [];
 
-    // Add category carousel first (always at top)
+    // Fixed section order (product requirement): 1 hero banner slider,
+    // 2 categories, 3 flash sale, then the admin-driven product carousels
+    // (New Arrivals, Best Sellers, …) in their sortOrder, any static
+    // content, recently viewed, and the footer closing the page.
+
+    // 1. Hero banner slider(s)
+    for (final tc
+        in state.customizations.where((tc) => tc.type == 'image_carousel')) {
+      final imagesRaw = tc.options['images'] as List? ?? [];
+      final bannerImages = imagesRaw
+          .map(
+            (e) => BannerImage.fromJson(
+              e is Map<String, dynamic> ? e : <String, dynamic>{},
+            ),
+          )
+          .where((b) => b.imageUrl.isNotEmpty)
+          .toList();
+      if (bannerImages.isNotEmpty) {
+        sections.add(ImageCarousel(images: bannerImages));
+      }
+    }
+
+    // 2. Category carousel
     if (state.categories.isNotEmpty) {
       sections.add(
         CategoryCarousel(
@@ -453,80 +475,43 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
     }
 
-    // Add Featured Products section with 6-product grid (randomized)
-    final allFeaturedProducts = <HomeProduct>[];
-    for (final entry in state.productSections.entries) {
-      final tc = state.customizations
-          .where((c) => c.id == entry.key)
-          .firstOrNull;
-      if (tc != null && tc.name.toLowerCase().contains('featured')) {
-        allFeaturedProducts.addAll(entry.value);
+    // 3. Flash sale — hidden entirely when no event is active
+    final flashSale = state.flashSale;
+    if (flashSale != null && flashSale.isActive) {
+      sections.add(_buildFlashSaleSection(context, flashSale));
+    }
+
+    // 4–5. Product carousels (New Arrivals, Best Sellers, …) in sortOrder
+    for (final tc
+        in state.customizations.where((tc) => tc.type == 'product_carousel')) {
+      final products = state.productSections[tc.id] ?? [];
+      if (products.isNotEmpty) {
+        final filters = tc.options['filters'] as Map<String, dynamic>? ?? {};
+        final title = tc.name.isNotEmpty ? tc.name : l10n.homeDefaultProducts;
+        sections.add(
+          _buildHorizontalProductSection(
+            title: title,
+            products: products,
+            filters: filters,
+          ),
+        );
       }
     }
-    if (allFeaturedProducts.isNotEmpty) {
-      sections.add(
-        _buildFeaturedProductsGridSection(
-          context: context,
-          title: l10n.homeFeaturedProducts,
-          products: allFeaturedProducts,
-        ),
-      );
-    }
 
-    // Process each customization in sortOrder
-    for (final tc in state.customizations) {
-      switch (tc.type) {
-        case 'image_carousel':
-          final imagesRaw = tc.options['images'] as List? ?? [];
-          final bannerImages = imagesRaw
-              .map(
-                (e) => BannerImage.fromJson(
-                  e is Map<String, dynamic> ? e : <String, dynamic>{},
-                ),
-              )
-              .where((b) => b.imageUrl.isNotEmpty)
-              .toList();
-          if (bannerImages.isNotEmpty) {
-            sections.add(ImageCarousel(images: bannerImages));
-          }
-          break;
-
-        case 'product_carousel':
-          final products = state.productSections[tc.id] ?? [];
-          if (products.isNotEmpty) {
-            final filters =
-                tc.options['filters'] as Map<String, dynamic>? ?? {};
-            final title = tc.name.isNotEmpty
-                ? tc.name
-                : l10n.homeDefaultProducts;
-            sections.add(
-              _buildHorizontalProductSection(
-                title: title,
-                products: products,
-                filters: filters,
-              ),
-            );
-          }
-          break;
-
-        case 'static_content':
-          final htmlRaw = tc.options['html'] as String? ?? '';
-          final cssRaw = tc.options['css'] as String?;
-          if (htmlRaw.isNotEmpty) {
-            sections.add(
-              StaticContentWidget(
-                html: htmlRaw,
-                css: cssRaw,
-                baseUrl: Uri.parse(bagistoEndpoint).origin,
-                onViewAllPressed: () => _openViewAll(context, tc.name),
-              ),
-            );
-          }
-          break;
-
-        case 'category_carousel':
-          // Category carousel is handled separately at the top
-          break;
+    // Backend-driven static content, if any
+    for (final tc
+        in state.customizations.where((tc) => tc.type == 'static_content')) {
+      final htmlRaw = tc.options['html'] as String? ?? '';
+      final cssRaw = tc.options['css'] as String?;
+      if (htmlRaw.isNotEmpty) {
+        sections.add(
+          StaticContentWidget(
+            html: htmlRaw,
+            css: cssRaw,
+            baseUrl: Uri.parse(bagistoEndpoint).origin,
+            onViewAllPressed: () => _openViewAll(context, tc.name),
+          ),
+        );
       }
     }
 
@@ -536,9 +521,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
     );
 
-    // Add Back to Top button
     sections.add(_buildBackToTopButton());
-    sections.add(const SizedBox(height: 16));
+
+    // 6. Footer — payments, shipping, store branches
+    sections.add(const HomeFooterSection());
 
     return RefreshIndicator(
       color: AppColors.primary500,
@@ -574,68 +560,38 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   // SECTION BUILDERS
   // ──────────────────────────────────────────────────────────────────────
 
-  /// Featured Products grid section with 6 products in random order.
-  /// Uses Wrap instead of GridView to avoid fixed-height overflow.
-  /// Matches Figma node 86:976 flex-wrap layout.
-  Widget _buildFeaturedProductsGridSection({
-    required BuildContext context,
-    required String title,
-    required List<HomeProduct> products,
-  }) {
-    // Shuffle products randomly
-    final random = Random();
-    final shuffledProducts = List<HomeProduct>.from(products)..shuffle(random);
-
-    // Take first 6 products (or less if not enough)
-    final displayProducts = shuffledProducts.take(6).toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader(
-          title: title,
-          onSeeAll: () =>
-              _openViewAll(context, title, filters: const {'featured': 1}),
+  /// Flash sale band: dark strip + countdown + the same large product cards
+  /// the other carousels use.
+  Widget _buildFlashSaleSection(BuildContext context, FlashSaleEvent event) {
+    return FlashSaleSection(
+      event: event,
+      onExpired: () =>
+          context.read<HomeBloc>().add(const RefreshFlashSale()),
+      onSeeAll: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => FlashSaleAllPage(event: event),
         ),
-        const SizedBox(height: 16),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final screenWidth = constraints.maxWidth > 0
-                ? constraints.maxWidth
-                : MediaQuery.of(context).size.width;
-            // 3 columns: 20px padding each side + 2×12px gaps → available / 3
-            final cardWidth = (screenWidth - 40 - 24) / 3;
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Wrap(
-                spacing: 12, // horizontal gap between cards (Figma 12px)
-                runSpacing: 18, // vertical gap between rows (Figma 18px)
-                children: displayProducts.map((product) {
-                  return BlocBuilder<WishlistCubit, WishlistCubitState>(
-                    builder: (context, wishlistState) {
-                      final pid =
-                          product.numericId ??
-                          int.tryParse(product.id.split('/').last) ??
-                          0;
-                      return ProductCardSmall(
-                        key: ValueKey('featured_${product.id}'),
-                        product: product,
-                        cardWidth: cardWidth,
-                        onTap: () => _openProductDetail(context, product),
-                        isWishlisted:
-                            pid > 0 && wishlistState.isWishlisted(pid),
-                        isWishlistProcessing:
-                            pid > 0 && wishlistState.isProcessing(pid),
-                        onWishlistTap: () => _toggleWishlist(context, product),
-                      );
-                    },
-                  );
-                }).toList(),
-              ),
+      ),
+      itemBuilder: (context, product, cardWidth) {
+        return BlocBuilder<WishlistCubit, WishlistCubitState>(
+          builder: (context, wishlistState) {
+            final pid =
+                product.numericId ??
+                int.tryParse(product.id.split('/').last) ??
+                0;
+            return ProductCardLarge(
+              key: ValueKey('flash_${product.id}'),
+              product: product,
+              cardWidth: cardWidth,
+              onTap: () => _openProductDetail(context, product),
+              onAddToCart: () => _addProductToCart(context, product),
+              isWishlisted: pid > 0 && wishlistState.isWishlisted(pid),
+              isWishlistProcessing: pid > 0 && wishlistState.isProcessing(pid),
+              onWishlistTap: () => _toggleWishlist(context, product),
             );
           },
-        ),
-      ],
+        );
+      },
     );
   }
 

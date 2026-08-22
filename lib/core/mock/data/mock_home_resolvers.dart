@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../mock_link.dart';
+import '../mock_store.dart';
 import 'mock_catalog.dart';
 
 /// Builds one `themeCustomizations` node.
@@ -74,7 +75,7 @@ final List<Map<String, dynamic>> mockThemeCustomizations = [
   _section(
     id: 3,
     type: 'product_carousel',
-    name: 'New arrivals',
+    name: 'New Arrivals',
     sortOrder: 3,
     options: const {
       'filters': {'new': '1', 'sort': 'created_at-desc', 'limit': '8'},
@@ -83,45 +84,37 @@ final List<Map<String, dynamic>> mockThemeCustomizations = [
   _section(
     id: 4,
     type: 'product_carousel',
-    name: 'Electronics',
+    name: 'Best Sellers',
     sortOrder: 4,
+    // `best_selling-desc` maps to the BEST_SELLING sortKey — an
+    // undocumented alias the app already sends (see CLAUDE.md); the mock
+    // ranks by review count.
     options: const {
-      // `category_id` is a documented filter key; there is no documented
-      // "on sale" flag, so this carousel is category-driven instead.
-      'filters': {'category_id': '4', 'sort': 'price-asc', 'limit': '8'},
-    },
-  ),
-  _section(
-    id: 5,
-    type: 'product_carousel',
-    name: 'Customer favourites',
-    sortOrder: 5,
-    options: const {
-      'filters': {'featured': '1', 'sort': 'name-asc', 'limit': '8'},
-    },
-  ),
-  _section(
-    id: 6,
-    type: 'static_content',
-    name: 'Why shop with us',
-    sortOrder: 6,
-    options: const {
-      'html': '<div class="tsi-usp">'
-          '<h3>Why shop with us</h3>'
-          '<ul>'
-          '<li><strong>Free shipping</strong> on orders over \$75</li>'
-          '<li><strong>30-day returns</strong>, no questions asked</li>'
-          '<li><strong>2-year warranty</strong> on all electronics</li>'
-          '</ul>'
-          '</div>',
-      'css': '.tsi-usp{padding:16px}'
-          '.tsi-usp h3{font-size:18px;margin-bottom:8px}'
-          '.tsi-usp li{margin-bottom:6px}',
+      'filters': {'sort': 'best_selling-desc', 'limit': '8'},
     },
   ),
 ];
 
 final Map<String, MockResolver> homeResolvers = {
+  // Custom extension: the single active flash sale event (or null when none
+  // is running). Products are every fixture carrying a `specialPrice` — the
+  // sale price IS the standard special price, so cards, product detail and
+  // cart all agree.
+  'FlashSale': (request) {
+    final products = mockProducts
+        .where((p) => (p['specialPrice'] as num?) != null)
+        .toList();
+    return {
+      'flashSale': {
+        'id': '/api/shop/flash-sales/1',
+        'title': 'Flash Sale',
+        'banner': 'https://picsum.photos/seed/tsi-flash-sale/1200/500',
+        'endsAt': MockStore.instance.flashSaleEndsAt,
+        'products': products,
+      },
+    };
+  },
+
   'themeCustomization': (request) {
     final first = request.variable<int>('first') ?? mockThemeCustomizations.length;
     final nodes = mockThemeCustomizations.take(first).toList();

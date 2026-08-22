@@ -18,6 +18,12 @@ class MockStore {
   /// Guest cart session token issued by `createCartToken`.
   String? guestSessionToken;
 
+  /// When the mock flash sale event ends. Deliberately wall-clock based —
+  /// unlike order timestamps, a countdown is only meaningful relative to
+  /// "now" — but computed once so it stays stable within a session.
+  late final String flashSaleEndsAt =
+      DateTime.now().add(const Duration(hours: 6)).toUtc().toIso8601String();
+
   /// The signed-in customer, or null when browsing as a guest.
   MockCustomer? customer;
 

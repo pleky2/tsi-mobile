@@ -1188,6 +1188,30 @@ $slotFields
           hasPreviousPage
         }
         edges {
+  /// FLASH_SALE – the active flash sale event for the homepage.
+  ///
+  /// ⚠️ Custom extension — NOT part of the stock Bagisto Shop API; defined
+  /// mock-first for the backend team (see api-contract/). Returns the single
+  /// active event, or null when none is running. `endsAt` is an ISO datetime.
+  /// Product sale prices are the products' standard `specialPrice`, so the
+  /// section, product detail page and cart always agree on the price.
+  static String getFlashSale =
+      '''
+    $_productCoreFragment
+
+    query FlashSale {
+      flashSale {
+        id
+        title
+        banner
+        endsAt
+        products {
+          ...ProductCore
+        }
+      }
+    }
+  ''';
+
           node {
             ...ProductSection
           }

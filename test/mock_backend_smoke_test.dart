@@ -38,6 +38,23 @@ void main() {
   });
 
   test('category listing and product detail resolve', () async {
+  test('flash sale returns an active event of discounted products', () async {
+    final repository = HomeRepository(client: GraphQLClientProvider.client.value);
+
+    final event = await repository.fetchFlashSale();
+    expect(event, isNotNull);
+    expect(event!.isActive, isTrue);
+    expect(event.endsAt, isNotNull);
+    expect(event.endsAt!.isAfter(DateTime.now()), isTrue);
+    expect(event.products, isNotEmpty);
+    // The sale price IS the standard special price — every product must
+    // carry one so section, detail page and cart agree.
+    expect(
+      event.products.every((p) => p.specialPrice != null && p.hasDiscount),
+      isTrue,
+    );
+  });
+
     final repository =
         CategoryRepository(client: GraphQLClientProvider.client.value);
 

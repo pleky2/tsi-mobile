@@ -24,6 +24,12 @@ class RefreshHome extends HomeEvent {
   const RefreshHome();
 }
 
+/// Re-fetches only the flash sale — dispatched when the countdown hits zero
+/// so the next event (or nothing) replaces the expired one.
+class RefreshFlashSale extends HomeEvent {
+  const RefreshFlashSale();
+}
+
 // ──────────────────── STATE ────────────────────
 
 enum HomeStatus { initial, loading, loaded, refreshing, error }
@@ -35,6 +41,9 @@ class HomeState extends Equatable {
 
   /// Keyed by customization `id` → products for that section.
   final Map<String, List<HomeProduct>> productSections;
+
+  /// The active flash sale event, or null when none is running.
+  final FlashSaleEvent? flashSale;
   final String? errorMessage;
 
   const HomeState({
@@ -42,6 +51,7 @@ class HomeState extends Equatable {
     this.customizations = const [],
     this.categories = const [],
     this.productSections = const {},
+    this.flashSale,
     this.errorMessage,
   });
 
@@ -50,6 +60,8 @@ class HomeState extends Equatable {
     List<ThemeCustomization>? customizations,
     List<HomeCategory>? categories,
     Map<String, List<HomeProduct>>? productSections,
+    FlashSaleEvent? flashSale,
+    bool clearFlashSale = false,
     String? errorMessage,
   }) {
     return HomeState(
@@ -57,6 +69,7 @@ class HomeState extends Equatable {
       customizations: customizations ?? this.customizations,
       categories: categories ?? this.categories,
       productSections: productSections ?? this.productSections,
+      flashSale: clearFlashSale ? null : (flashSale ?? this.flashSale),
       errorMessage: errorMessage,
     );
   }
@@ -67,6 +80,7 @@ class HomeState extends Equatable {
     customizations,
     categories,
     productSections,
+    flashSale,
     errorMessage,
   ];
 }
@@ -81,6 +95,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       super(const HomeState()) {
     on<LoadHome>(_onLoadHome);
     on<RefreshHome>(_onRefreshHome);
+    on<RefreshFlashSale>(_onRefreshFlashSale);
   }
 
   Future<void> _onLoadHome(LoadHome event, Emitter<HomeState> emit) async {
@@ -142,15 +157,42 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     }
   }
 
+  /// Fetches the flash sale, treating any failure as "no active event" so a
+  /// broken extension can never take down the homepage.
+  Future<FlashSaleEvent?> _fetchFlashSaleOrNull() async {
+    try {
+      return await _repository.fetchFlashSale();
+    } catch (e) {
+      debugPrint('[HomeBloc] flash sale fetch failed (hiding section): $e');
+      return null;
+    }
+  }
+
+  Future<void> _onRefreshFlashSale(
+    RefreshFlashSale event,
+    Emitter<HomeState> emit,
+  ) async {
+    final flashSale = await _fetchFlashSaleOrNull();
+    emit(
+      state.copyWith(
+        flashSale: flashSale,
+        clearFlashSale: flashSale == null,
+        errorMessage: state.errorMessage,
+      ),
+    );
+  }
+
   Future<void> _doLoad(Emitter<HomeState> emit) async {
-    // 1) Fetch theme customizations + categories in parallel
-    final results = await Future.wait([
+    // 1) Fetch theme customizations + categories + flash sale in parallel
+    final results = await Future.wait<Object?>([
       _repository.fetchThemeCustomizations(),
       _repository.fetchHomeCategories(),
+      _fetchFlashSaleOrNull(),
     ]);
 
     final customizations = results[0] as List<ThemeCustomization>;
     final categories = results[1] as List<HomeCategory>;
+    final flashSale = results[2] as FlashSaleEvent?;
 
     // 2) Fetch all product_carousel sections in parallel
     final productCarousels = customizations
@@ -196,6 +238,11 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           } else if (sort == 'name-desc') {
             sortKey = 'TITLE';
             reverse = true;
+          } else if (sort == 'best_selling-desc') {
+            // Undocumented Bagisto alias this app already sends (CLAUDE.md);
+            // the mock ranks by review count, already descending.
+            sortKey = 'BEST_SELLING';
+            reverse = false;
           }
 
           return MapEntry(
@@ -224,6 +271,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         customizations: customizations,
         categories: categories,
         productSections: productSections,
+        flashSale: flashSale,
+        clearFlashSale: flashSale == null,
         errorMessage: null,
       ),
     );

@@ -287,6 +287,66 @@ class HomeProduct extends Equatable {
   ];
 }
 
+/// The active flash sale event shown on the homepage.
+///
+/// Backed by the custom `flashSale` query (mock-first extension — see
+/// `ProductQueries.getFlashSale`). Sale prices are the products' standard
+/// `specialPrice`.
+class FlashSaleEvent extends Equatable {
+  final String id;
+  final String title;
+
+  /// Full URL of the event's promo banner, shown on the "see all" page.
+  final String? banner;
+  final DateTime? endsAt;
+  final List<HomeProduct> products;
+
+  const FlashSaleEvent({
+    required this.id,
+    required this.title,
+    this.banner,
+    required this.endsAt,
+    required this.products,
+  });
+
+  factory FlashSaleEvent.fromJson(Map<String, dynamic> json) {
+    final productsRaw = json['products'] as List? ?? [];
+    final banner = json['banner'] as String?;
+    return FlashSaleEvent(
+      id: json['id']?.toString() ?? '',
+      title: json['title'] as String? ?? '',
+      banner: (banner ?? '').isEmpty ? null : banner,
+      endsAt: parseEndsAt(json['endsAt']),
+      products: productsRaw
+          .whereType<Map<String, dynamic>>()
+          .map(HomeProduct.fromJson)
+          .toList(),
+    );
+  }
+
+  /// Bagisto date scalars arrive as `2026-08-20 18:00:00` or ISO 8601 —
+  /// tolerate both.
+  static DateTime? parseEndsAt(dynamic value) {
+    if (value == null) return null;
+    final text = value.toString().trim();
+    if (text.isEmpty) return null;
+    return DateTime.tryParse(text) ??
+        DateTime.tryParse(text.replaceFirst(' ', 'T'));
+  }
+
+  bool get hasEnded =>
+      endsAt == null || !endsAt!.isAfter(DateTime.now());
+
+  /// Whether the section should render at all.
+  bool get isActive => !hasEnded && products.isNotEmpty;
+
+  Duration get remaining =>
+      hasEnded ? Duration.zero : endsAt!.difference(DateTime.now());
+
+  @override
+  List<Object?> get props => [id, title, banner, endsAt, products];
+}
+
 /// An image entry inside an image_carousel customization.
 class BannerImage extends Equatable {
   final String imageUrl;

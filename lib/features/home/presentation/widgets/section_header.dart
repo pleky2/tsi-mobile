@@ -12,12 +12,17 @@ class SectionHeader extends StatelessWidget {
   final double horizontalPadding;
   final TextStyle? titleStyle;
 
+  /// Overrides the chevron color — needed on non-surface backgrounds like
+  /// the flash sale band.
+  final Color? iconColor;
+
   const SectionHeader({
     super.key,
     required this.title,
     this.onSeeAll,
     this.horizontalPadding = 20,
     this.titleStyle,
+    this.iconColor,
   });
 
   @override
@@ -55,7 +60,8 @@ class SectionHeader extends StatelessWidget {
                   Icons.arrow_forward_ios,
                   key: ValueKey('see_all_$title'),
                   size: 16,
-                  color: isDark ? AppColors.neutral400 : AppColors.neutral900,
+                  color: iconColor ??
+                      (isDark ? AppColors.neutral400 : AppColors.neutral900),
                 ),
               ),
           ],

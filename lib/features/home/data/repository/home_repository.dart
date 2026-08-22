@@ -69,6 +69,25 @@ class HomeRepository {
       ..sort((a, b) => a.position.compareTo(b.position));
   }
 
+  /// Fetches the active flash sale event, or null when none is running.
+  /// Custom Bagisto extension — see `ProductQueries.getFlashSale`.
+  Future<FlashSaleEvent?> fetchFlashSale() async {
+    final result = await _client.query(
+      QueryOptions(
+        document: gql(ProductQueries.getFlashSale),
+        fetchPolicy: FetchPolicy.networkOnly,
+      ),
+    );
+
+    if (result.hasException) {
+      throw Exception('Failed to load flash sale: ${result.exception}');
+    }
+
+    final data = result.data?['flashSale'];
+    if (data is! Map<String, dynamic>) return null;
+    return FlashSaleEvent.fromJson(data);
+  }
+
   /// Fetches products with optional filter JSON and sorting.
   ///
   /// Used by product_carousel sections: Featured Products, Hot Deals,
