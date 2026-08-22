@@ -50,7 +50,7 @@ All network access goes through [`GraphQLClientProvider`](lib/core/graphql/graph
 
 Query and mutation documents are string constants grouped in classes (`ProductQueries`, `CartMutations`, `FilterQueries`, …) across [lib/core/graphql/](lib/core/graphql/) — `queries.dart`, `account_queries.dart`, `auth_mutations.dart`, `checkout_queries.dart`. Add new operations there rather than inlining `gql(...)` in repositories.
 
-Never guess a Bagisto operation's shape. In order of preference: the `bagisto-api-shop` skill (`.claude/skills/bagisto-api-shop/`, one reference page per storefront area — cart, checkout, product-listing, account, …), the `bagisto-mcp` MCP server (`search_api_docs` / `get_doc`), or `llms-full.txt` at the repo root — a ~4 MB local mirror of <https://api-docs.bagisto.com> (gitignored; fetch on demand if missing). Note the API has two surfaces (Shop and Admin) — this app is Shop-only.
+Never guess a Bagisto operation's shape. In order of preference: the `bagisto-api-shop` skill (`.claude/skills/bagisto-api-shop/`, one reference page per storefront area — cart, checkout, product-listing, account, …), the `bagisto-mcp` MCP server (`search_api_docs` / `get_doc`), or the API-reference LLM mirror from <https://api-docs.bagisto.com/llms-full.txt> (~4 MB; fetch on demand). Note: `llms-full.txt` at the repo root (gitignored) currently holds the Bagisto **developer docs** export (devdocs.bagisto.com — package/extension development, events, GraphQL package setup), not the API reference — useful when designing custom backend extensions. Note the API has two surfaces (Shop and Admin) — this app is Shop-only.
 
 ### Mock backend
 
