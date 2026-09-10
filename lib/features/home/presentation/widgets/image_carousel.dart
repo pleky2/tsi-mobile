@@ -13,7 +13,15 @@ class ImageCarousel extends StatefulWidget {
   final List<BannerImage> images;
   final String baseUrl;
 
-  const ImageCarousel({super.key, required this.images, this.baseUrl = ''});
+  /// Called when a banner is tapped. Banners with an empty `link` stay inert.
+  final void Function(BannerImage banner)? onBannerTap;
+
+  const ImageCarousel({
+    super.key,
+    required this.images,
+    this.baseUrl = '',
+    this.onBannerTap,
+  });
 
   @override
   State<ImageCarousel> createState() => _ImageCarouselState();
@@ -166,28 +174,34 @@ class _ImageCarouselState extends State<ImageCarousel> {
                   itemBuilder: (context, index) {
                     final banner = widget.images[index];
                     final url = _bannerUrl(banner);
+                    final onTap = widget.onBannerTap;
                     return Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: ColoredBox(
-                          color: isDark
-                              ? AppColors.neutral800
-                              : AppColors.neutral100,
-                          child: Image.network(
-                            url,
-                            fit: BoxFit.contain,
-                            width: double.infinity,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Center(
-                                  child: Icon(
-                                    Icons.image_outlined,
-                                    size: 48,
-                                    color: isDark
-                                        ? AppColors.neutral500
-                                        : AppColors.neutral400,
+                      child: GestureDetector(
+                        onTap: onTap != null && banner.link.isNotEmpty
+                            ? () => onTap(banner)
+                            : null,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: ColoredBox(
+                            color: isDark
+                                ? AppColors.neutral800
+                                : AppColors.neutral100,
+                            child: Image.network(
+                              url,
+                              fit: BoxFit.contain,
+                              width: double.infinity,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Center(
+                                    child: Icon(
+                                      Icons.image_outlined,
+                                      size: 48,
+                                      color: isDark
+                                          ? AppColors.neutral500
+                                          : AppColors.neutral400,
+                                    ),
                                   ),
-                                ),
+                            ),
                           ),
                         ),
                       ),

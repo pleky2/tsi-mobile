@@ -10,6 +10,7 @@ import '../../../../core/wishlist/wishlist_cubit.dart';
 import '../../data/models/home_models.dart';
 import '../../../product/presentation/pages/product_detail_page.dart';
 import '../../../category/presentation/pages/category_products_grid_page.dart';
+import '../../../category/data/models/category_model.dart';
 import '../../../category/data/repository/category_repository.dart';
 import '../../../cart/presentation/bloc/cart_bloc.dart';
 import '../../../search/presentation/pages/search_page.dart';
@@ -96,6 +97,70 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           productName: product.name,
           productType: product.type,
         ),
+      ),
+    );
+  }
+
+  /// Open the destination a banner's `link` points at: a category matched by
+  /// slug first, falling back to a product detail lookup by urlKey — the same
+  /// resolution order the notification deep-link handler uses.
+  Future<void> _openBannerLink(
+    BuildContext context,
+    HomeState state,
+    BannerImage banner,
+  ) async {
+    var slug = banner.link.trim();
+    if (slug.isEmpty) return;
+    // Links may arrive as a bare slug or a full URL — keep the last segment.
+    if (slug.contains('/')) {
+      final segments =
+          Uri.tryParse(slug)?.pathSegments.where((s) => s.isNotEmpty) ??
+          const Iterable<String>.empty();
+      if (segments.isNotEmpty) slug = segments.last;
+    }
+
+    for (final category in state.categories) {
+      if (category.slug == slug) {
+        _openCategoryProducts(context, category);
+        return;
+      }
+    }
+
+    // The home list is only the first page of `categories` — resolve the slug
+    // against the full flat list before assuming it's a product urlKey.
+    final categoryRepository = RepositoryProvider.of<CategoryRepository>(
+      context,
+    );
+    CategoryModel? match;
+    try {
+      match = await categoryRepository.findCategoryBySlug(slug);
+    } catch (_) {
+      match = null;
+    }
+    if (!context.mounted) return;
+
+    final matched = match;
+    final matchId = matched?.numericId ?? 0;
+    if (matched != null && matchId > 0) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => RepositoryProvider.value(
+            value: categoryRepository,
+            child: CategoryProductsGridPage(
+              categoryId: matchId,
+              categoryName: matched.translation?.name ?? banner.title ?? '',
+              categorySlug: slug,
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            ProductDetailPage(urlKey: slug, productName: banner.title),
       ),
     );
   }
@@ -449,8 +514,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // content, recently viewed, and the footer closing the page.
 
     // 1. Hero banner slider(s)
-    for (final tc
-        in state.customizations.where((tc) => tc.type == 'image_carousel')) {
+    for (final tc in state.customizations.where(
+      (tc) => tc.type == 'image_carousel',
+    )) {
       final imagesRaw = tc.options['images'] as List? ?? [];
       final bannerImages = imagesRaw
           .map(
@@ -461,7 +527,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           .where((b) => b.imageUrl.isNotEmpty)
           .toList();
       if (bannerImages.isNotEmpty) {
-        sections.add(ImageCarousel(images: bannerImages));
+        sections.add(
+          ImageCarousel(
+            images: bannerImages,
+            onBannerTap: (banner) => _openBannerLink(context, state, banner),
+          ),
+        );
       }
     }
 
@@ -482,8 +553,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
 
     // 4–5. Product carousels (New Arrivals, Best Sellers, …) in sortOrder
-    for (final tc
-        in state.customizations.where((tc) => tc.type == 'product_carousel')) {
+    for (final tc in state.customizations.where(
+      (tc) => tc.type == 'product_carousel',
+    )) {
       final products = state.productSections[tc.id] ?? [];
       if (products.isNotEmpty) {
         final filters = tc.options['filters'] as Map<String, dynamic>? ?? {};
@@ -499,8 +571,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
 
     // Backend-driven static content, if any
-    for (final tc
-        in state.customizations.where((tc) => tc.type == 'static_content')) {
+    for (final tc in state.customizations.where(
+      (tc) => tc.type == 'static_content',
+    )) {
       final htmlRaw = tc.options['html'] as String? ?? '';
       final cssRaw = tc.options['css'] as String?;
       if (htmlRaw.isNotEmpty) {
@@ -565,13 +638,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget _buildFlashSaleSection(BuildContext context, FlashSaleEvent event) {
     return FlashSaleSection(
       event: event,
-      onExpired: () =>
-          context.read<HomeBloc>().add(const RefreshFlashSale()),
-      onSeeAll: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => FlashSaleAllPage(event: event),
-        ),
-      ),
+      onExpired: () => context.read<HomeBloc>().add(const RefreshFlashSale()),
+      onSeeAll: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => FlashSaleAllPage(event: event))),
       itemBuilder: (context, product, cardWidth) {
         return BlocBuilder<WishlistCubit, WishlistCubitState>(
           builder: (context, wishlistState) {

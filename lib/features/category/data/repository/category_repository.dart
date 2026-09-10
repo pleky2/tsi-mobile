@@ -64,6 +64,62 @@ class CategoryRepository {
         .toList();
   }
 
+  /// Resolve a category by its translated slug.
+  ///
+  /// Tries the mock-first `categoryBySlug` extension (see api-contract/)
+  /// first; a null there is authoritative ("no such category"). While the
+  /// backend hasn't shipped the extension, the query errors and this falls
+  /// back to paging the flat `categories` list — the connection has no slug
+  /// filter and the server's default page size is small (10 on the current
+  /// backend). Returns null when no category carries the slug.
+  Future<CategoryModel?> findCategoryBySlug(String slug) async {
+    try {
+      final result = await client.query(
+        QueryOptions(
+          document: gql(CategoryQueries.getCategoryBySlug),
+          variables: {'slug': slug},
+          fetchPolicy: FetchPolicy.cacheAndNetwork,
+        ),
+      );
+      if (!result.hasException) {
+        final node = result.data?['categoryBySlug'] as Map<String, dynamic>?;
+        return node == null ? null : CategoryModel.fromHomeCategoryJson(node);
+      }
+    } catch (_) {
+      // Fall through to the page scan below.
+    }
+
+    String? after;
+    do {
+      final result = await client.query(
+        QueryOptions(
+          document: gql(CategoryQueries.getCategoriesPage),
+          variables: {'first': 100, if (after != null) 'after': after},
+          fetchPolicy: FetchPolicy.cacheAndNetwork,
+        ),
+      );
+
+      if (result.hasException) {
+        throw result.exception!;
+      }
+
+      final data = result.data?['categories'] as Map<String, dynamic>?;
+      final edges = data?['edges'] as List<dynamic>? ?? [];
+      for (final edge in edges) {
+        final model = CategoryModel.fromHomeCategoryJson(
+          edge['node'] as Map<String, dynamic>,
+        );
+        if (model.translation?.slug == slug) return model;
+      }
+
+      final pageInfo = data?['pageInfo'] as Map<String, dynamic>?;
+      after = pageInfo?['hasNextPage'] == true
+          ? (pageInfo?['endCursor'] as String?)
+          : null;
+    } while (after != null);
+    return null;
+  }
+
   /// Fetch products with pagination & filters
   /// Maps to: GET_PRODUCTS from nextjs-commerce
   Future<PaginatedProducts> getProducts({
@@ -274,13 +330,15 @@ class CategoryRepository {
       throw result.exception!;
     }
 
-    final data = result.data?['productInventorySources'] as List<dynamic>? ?? [];
-    final sources = data
-        .whereType<Map<String, dynamic>>()
-        .map(InventorySourceModel.fromJson)
-        .where((source) => source.isActive)
-        .toList()
-      ..sort((a, b) => a.priority.compareTo(b.priority));
+    final data =
+        result.data?['productInventorySources'] as List<dynamic>? ?? [];
+    final sources =
+        data
+            .whereType<Map<String, dynamic>>()
+            .map(InventorySourceModel.fromJson)
+            .where((source) => source.isActive)
+            .toList()
+          ..sort((a, b) => a.priority.compareTo(b.priority));
     return sources;
   }
 

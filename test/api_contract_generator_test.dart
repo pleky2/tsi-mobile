@@ -443,6 +443,7 @@ const Map<String, Map<String, dynamic>> _exampleVariables = {
 
   // Catalog
   'treeCategories': {'parentId': 1},
+  'CategoryBySlug': {'slug': 'mens-fashion'},
   'GetProducts': {'first': 4, 'sortKey': 'NEWEST', 'reverse': true},
   'getProducts': {'filter': '{"category_id":"4"}', 'first': 4},
   'GetProductByUrlKey': {'urlKey': 'everyday-cotton-t-shirt'},

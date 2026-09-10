@@ -124,6 +124,64 @@ class CategoryQueries {
       }
     }
   ''';
+
+  /// CATEGORY_BY_SLUG – resolve one category from its translated slug.
+  ///
+  /// ⚠️ Custom extension — NOT part of the stock Bagisto Shop API; defined
+  /// mock-first for the backend team (see api-contract/). The server should
+  /// look the slug up in `category_translations` for the active locale and
+  /// channel, and return **null rather than an error** when nothing matches,
+  /// so clients can fall through to other resolutions (e.g. a product
+  /// urlKey). Until the backend ships it,
+  /// `CategoryRepository.findCategoryBySlug` falls back to paging the flat
+  /// `categories` list below.
+  static const String getCategoryBySlug = r'''
+    query CategoryBySlug($slug: String!) {
+      categoryBySlug(slug: $slug) {
+        id
+        _id
+        logoUrl
+        position
+        translation {
+          name
+          slug
+          id
+          _id
+        }
+      }
+    }
+  ''';
+
+  /// CATEGORIES_PAGE – one page of the flat category list, with cursors.
+  ///
+  /// The API has no slug filter on `categories` (args are pagination only),
+  /// so resolving a slug — e.g. a homepage banner `link` — means walking
+  /// these pages until it matches. See
+  /// `CategoryRepository.findCategoryBySlug`.
+  static const String getCategoriesPage = r'''
+    query CategoriesPage($first: Int, $after: String) {
+      categories(first: $first, after: $after) {
+        pageInfo {
+          endCursor
+          hasNextPage
+        }
+        edges {
+          node {
+            id
+            _id
+            logoUrl
+            position
+            translation {
+              name
+              slug
+              id
+              _id
+            }
+          }
+        }
+      }
+    }
+  ''';
 }
 
 class ProductQueries {

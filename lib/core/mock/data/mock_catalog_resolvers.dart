@@ -11,9 +11,7 @@ import 'mock_inventory_sources.dart';
 Map<String, String> _decodeFilter(dynamic raw) {
   if (raw == null) return const {};
   if (raw is Map) {
-    return {
-      for (final entry in raw.entries) '${entry.key}': '${entry.value}',
-    };
+    return {for (final entry in raw.entries) '${entry.key}': '${entry.value}'};
   }
   final text = raw.toString();
   if (text.isEmpty) return const {};
@@ -61,8 +59,9 @@ List<Map<String, dynamic>> _applyFilter(
     result = result.take(8).toList();
   }
   if (filter['featured'] == '1') {
-    result =
-        result.where((p) => ((p['reviewCount'] as int?) ?? 0) > 0).toList();
+    result = result
+        .where((p) => ((p['reviewCount'] as int?) ?? 0) > 0)
+        .toList();
   }
 
   // GraphQL takes separate price_from / price_to keys. The compound
@@ -113,7 +112,8 @@ List<Map<String, dynamic>> _applyFilter(
 int? _optionIdFor(String code, String label) {
   for (final attribute in mockFilterAttributes) {
     if (attribute['code'] != code) continue;
-    final edges = (attribute['options'] as Map<String, dynamic>)['edges'] as List;
+    final edges =
+        (attribute['options'] as Map<String, dynamic>)['edges'] as List;
     for (final edge in edges) {
       final node = (edge as Map)['node'] as Map<String, dynamic>;
       if (node['adminName'] == label) return node['_id'] as int?;
@@ -163,7 +163,11 @@ final List<Map<String, dynamic>> mockFilterAttributes = [
     'isFilterable': true,
     'isConfigurable': true,
     'translations': conn([
-      {'id': '/api/admin/attribute-translations/23', 'name': 'Color', 'locale': 'en'},
+      {
+        'id': '/api/admin/attribute-translations/23',
+        'name': 'Color',
+        'locale': 'en',
+      },
     ]),
     'options': conn([
       {
@@ -202,7 +206,11 @@ final List<Map<String, dynamic>> mockFilterAttributes = [
     'isFilterable': true,
     'isConfigurable': true,
     'translations': conn([
-      {'id': '/api/admin/attribute-translations/24', 'name': 'Size', 'locale': 'en'},
+      {
+        'id': '/api/admin/attribute-translations/24',
+        'name': 'Size',
+        'locale': 'en',
+      },
     ]),
     'options': conn([
       {
@@ -238,7 +246,11 @@ final List<Map<String, dynamic>> mockFilterAttributes = [
     'isFilterable': true,
     'isConfigurable': false,
     'translations': conn([
-      {'id': '/api/admin/attribute-translations/25', 'name': 'Brand', 'locale': 'en'},
+      {
+        'id': '/api/admin/attribute-translations/25',
+        'name': 'Brand',
+        'locale': 'en',
+      },
     ]),
     'options': conn([
       for (final entry in const [
@@ -274,7 +286,11 @@ final List<Map<String, dynamic>> mockFilterAttributes = [
     'minPrice': 24.0,
     'maxPrice': 449.0,
     'translations': conn([
-      {'id': '/api/admin/attribute-translations/11', 'name': 'Price', 'locale': 'en'},
+      {
+        'id': '/api/admin/attribute-translations/11',
+        'name': 'Price',
+        'locale': 'en',
+      },
     ]),
     'options': conn(const []),
   },
@@ -320,12 +336,22 @@ final Map<String, MockResolver> catalogResolvers = {
     if (parent.isEmpty) return {'treeCategories': const []};
     final edges = (parent['children'] as Map<String, dynamic>)['edges'] as List;
     return {
-      'treeCategories': [
-        for (final edge in edges) (edge as Map)['node'],
-      ],
+      'treeCategories': [for (final edge in edges) (edge as Map)['node']],
     };
   },
   'Categories': (request) => {'categories': conn(mockFlatCategories)},
+  // Slug resolution walks this paged list; the mock serves it in one page.
+  'CategoriesPage': (request) => {'categories': conn(mockFlatCategories)},
+  // ⚠️ Custom extension (mock-first, see api-contract/): resolve a category
+  // by its translated slug; null — not an error — when nothing matches.
+  'CategoryBySlug': (request) {
+    final slug = request.variable<String>('slug');
+    final match = mockFlatCategories.firstWhere(
+      (c) => (c['translation'] as Map<String, dynamic>?)?['slug'] == slug,
+      orElse: () => const {},
+    );
+    return {'categoryBySlug': match.isEmpty ? null : match};
+  },
 
   'GetProducts': (request) {
     final filter = _decodeFilter(request.variables['filter']);
@@ -372,14 +398,17 @@ final Map<String, MockResolver> catalogResolvers = {
   'GetProductByUrlKey': (request) {
     final product = mockProductByUrlKey(request.variable<String>('urlKey'));
     if (product == null) {
-      throw StateError('No mock product for urlKey "${request.variables['urlKey']}"');
+      throw StateError(
+        'No mock product for urlKey "${request.variables['urlKey']}"',
+      );
     }
     return {'product': product};
   },
 
   // Shared operation name: the by-url-key and by-id detail queries both use it.
   'GetProductById': (request) {
-    final product = mockProductByUrlKey(request.variable<String>('urlKey')) ??
+    final product =
+        mockProductByUrlKey(request.variable<String>('urlKey')) ??
         mockProductByNumericId(request.intVariable('id'));
     if (product == null) {
       throw StateError('No mock product for ${request.variables}');
@@ -427,8 +456,9 @@ final Map<String, MockResolver> catalogResolvers = {
     };
   },
 
-  'CategoryAttributeFilter': (request) =>
-      {'categoryAttributeFilters': conn(mockFilterAttributes)},
+  'CategoryAttributeFilter': (request) => {
+    'categoryAttributeFilters': conn(mockFilterAttributes),
+  },
 
   'FetchAttribute': (request) {
     final id = request.intVariable('id');
@@ -472,8 +502,10 @@ final Map<String, MockResolver> catalogResolvers = {
     }
     return {'product': product};
   },
-  'GetBookingSlots': (request) =>
-      {'bookingSlots': _bookingSlotsFor(request.variable<String>('date'))},
-  'GetBookingSlotsSummary': (request) =>
-      {'bookingSlots': _bookingSlotsFor(request.variable<String>('date'))},
+  'GetBookingSlots': (request) => {
+    'bookingSlots': _bookingSlotsFor(request.variable<String>('date')),
+  },
+  'GetBookingSlotsSummary': (request) => {
+    'bookingSlots': _bookingSlotsFor(request.variable<String>('date')),
+  },
 };
