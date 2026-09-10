@@ -15,7 +15,7 @@ const String channelCode = 'default';
 const int channelId = 1;
 
 /// Company name
-const String companyName = 'Your Company Name';
+const String companyName = 'Kawanshop TSI';
 
 /// Serve every GraphQL operation from the in-app mock layer instead of the
 /// network, so the app is fully usable while the backend is not ready.

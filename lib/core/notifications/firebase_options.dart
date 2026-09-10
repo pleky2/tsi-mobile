@@ -1,20 +1,19 @@
-// Sample Firebase options for open-source distribution.
-// Replace these placeholder values with your own Firebase project details.
-// Placeholder config files are provided at:
+// Firebase options for the kawanshop-tsi project, matching:
 //   - android/app/google-services.json
 //   - ios/Runner/GoogleService-Info.plist
 
 import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
 
-class FirebasePlaceholderConfig {
-  static const apiKey = 'A12345678901234567890123456789012345678';
-  static const senderId = '000000000000';
-  static const projectId = 'placeholder-firebase-project';
-  static const storageBucket = 'placeholder-firebase-project.appspot.com';
-  static const androidAppId = '1:000000000000:android:1234567890abcdef12345678';
-  static const iosAppId = '1:000000000000:ios:1234567890abcdef12345678';
-  static const iosBundleId = 'com.webkul.bagistoApp.iOS';
+class FirebaseProjectConfig {
+  static const senderId = '907419405708';
+  static const projectId = 'kawanshop-tsi';
+  static const storageBucket = 'kawanshop-tsi.firebasestorage.app';
+  static const androidApiKey = 'AIzaSyAnvOdFujNpVp-65Yu8nf3MpCb2B5AoJcs';
+  static const androidAppId = '1:907419405708:android:2935705400e49302a4daa9';
+  static const iosApiKey = 'AIzaSyBxiynEJQeWbr3K5dfbwSEg4fnyRSdchBQ';
+  static const iosAppId = '1:907419405708:ios:9fe96a05c60d11c2a4daa9';
+  static const iosBundleId = 'com.kawanshop.tsi';
 }
 
 class DefaultFirebaseOptions {
@@ -31,19 +30,19 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: FirebasePlaceholderConfig.apiKey,
-    appId: FirebasePlaceholderConfig.androidAppId,
-    messagingSenderId: FirebasePlaceholderConfig.senderId,
-    projectId: FirebasePlaceholderConfig.projectId,
-    storageBucket: FirebasePlaceholderConfig.storageBucket,
+    apiKey: FirebaseProjectConfig.androidApiKey,
+    appId: FirebaseProjectConfig.androidAppId,
+    messagingSenderId: FirebaseProjectConfig.senderId,
+    projectId: FirebaseProjectConfig.projectId,
+    storageBucket: FirebaseProjectConfig.storageBucket,
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: FirebasePlaceholderConfig.apiKey,
-    appId: FirebasePlaceholderConfig.iosAppId,
-    messagingSenderId: FirebasePlaceholderConfig.senderId,
-    projectId: FirebasePlaceholderConfig.projectId,
-    storageBucket: FirebasePlaceholderConfig.storageBucket,
-    iosBundleId: FirebasePlaceholderConfig.iosBundleId,
+    apiKey: FirebaseProjectConfig.iosApiKey,
+    appId: FirebaseProjectConfig.iosAppId,
+    messagingSenderId: FirebaseProjectConfig.senderId,
+    projectId: FirebaseProjectConfig.projectId,
+    storageBucket: FirebaseProjectConfig.storageBucket,
+    iosBundleId: FirebaseProjectConfig.iosBundleId,
   );
 }

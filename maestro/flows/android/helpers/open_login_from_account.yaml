@@ -1,4 +1,4 @@
-appId: com.webkul.bagisto.mobikul
+appId: com.kawanshop.tsi
 ---
 - extendedWaitUntil:
     visible:

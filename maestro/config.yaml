@@ -3,7 +3,7 @@
 
 env:
   # App IDs
-  APP_ID_ANDROID: "com.webkul.bagisto.mobikul"
+  APP_ID_ANDROID: "com.kawanshop.tsi"
   APP_ID_IOS: "com.webkul.bagistoApp.iOS"
 
   # Credentials

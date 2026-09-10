@@ -17,9 +17,9 @@ class FirebaseService {
   static bool get isEnabled => _isEnabled;
 
   static bool _hasPlaceholderConfig(FirebaseOptions options) {
-    return options.projectId == FirebasePlaceholderConfig.projectId ||
-        options.messagingSenderId == FirebasePlaceholderConfig.senderId ||
-        options.storageBucket == FirebasePlaceholderConfig.storageBucket;
+    return options.projectId == 'placeholder-firebase-project' ||
+        options.messagingSenderId == '000000000000' ||
+        options.apiKey.startsWith('A123');
   }
 
   /// Initialize Firebase with platform-specific options
