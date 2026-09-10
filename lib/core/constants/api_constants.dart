@@ -17,6 +17,21 @@ const int channelId = 1;
 /// Company name
 const String companyName = 'Kawanshop TSI';
 
+/// Google OAuth **web** client ID, passed to `GoogleSignIn.initialize()` as
+/// `serverClientId` — required on Android (google_sign_in 7.x) for the
+/// account's `idToken`, which the `createCustomerSocialLogin` extension
+/// verifies server-side. Set it at build time:
+///
+/// ```sh
+/// flutter run --dart-define=GOOGLE_SERVER_CLIENT_ID=1234-abc.apps.googleusercontent.com
+/// ```
+///
+/// Empty (the default) leaves the plugin's own default lookup in place.
+const String googleServerClientId = String.fromEnvironment(
+  'GOOGLE_SERVER_CLIENT_ID',
+  defaultValue: '',
+);
+
 /// Serve every GraphQL operation from the in-app mock layer instead of the
 /// network, so the app is fully usable while the backend is not ready.
 ///

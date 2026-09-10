@@ -48,7 +48,10 @@ class GoogleAuthService {
 
     try {
       if (!_initialized) {
-        await GoogleSignIn.instance.initialize();
+        await GoogleSignIn.instance.initialize(
+          serverClientId:
+              googleServerClientId.isEmpty ? null : googleServerClientId,
+        );
         _initialized = true;
       }
 
