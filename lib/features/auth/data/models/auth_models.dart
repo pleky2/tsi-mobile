@@ -1,8 +1,8 @@
 /// Auth data models for Bagisto customer API
 ///
-/// IMPORTANT: The Bagisto API returns some fields as strings that might
-/// look like booleans (e.g. status="1", isVerified="1"). We store them
-/// as Strings to avoid type-cast crashes.
+/// IMPORTANT: The Bagisto API returns `status`/`isVerified`/`isSuspended` as
+/// Booleans, but older payloads used strings ("1"/"0"). We store them as
+/// Strings via `toString()` so either shape parses without type-cast crashes.
 
 class CustomerLogin {
   final String? id;
@@ -45,6 +45,7 @@ class Customer {
   final String? isSuspended;
   final bool? subscribedToNewsLetter;
   final String? customerGroupId;
+  final String? channelId;
 
   const Customer({
     this.id,
@@ -61,6 +62,7 @@ class Customer {
     this.isSuspended,
     this.subscribedToNewsLetter,
     this.customerGroupId,
+    this.channelId,
   });
 
   factory Customer.fromJson(Map<String, dynamic> json) {
@@ -79,10 +81,16 @@ class Customer {
       isSuspended: json['isSuspended']?.toString(),
       subscribedToNewsLetter: _parseBool(json['subscribedToNewsLetter']),
       customerGroupId: json['customerGroupId']?.toString(),
+      channelId: json['channelId']?.toString(),
     );
   }
 
   String get displayName => name ?? '$firstName $lastName';
+
+  /// Whether the server has marked the account as email-verified. A freshly
+  /// registered customer is unverified until they open the verification link,
+  /// and cannot log in before that.
+  bool get isEmailVerified => _parseBool(isVerified);
 }
 
 /// Safely parse a value that may be bool, int, or String to a bool.

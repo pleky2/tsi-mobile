@@ -85,7 +85,12 @@ class _SignUpPageState extends State<SignUpPage> {
           } else if (state is AuthRegistrationSuccess) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(state.message),
+                content: Text(
+                  state.requiresEmailVerification
+                      ? l10n.authVerifyEmailSent(state.email)
+                      : l10n.authAccountCreatedPleaseLogin,
+                ),
+                duration: const Duration(seconds: 6),
                 backgroundColor: const Color(0xFF00A63E),
               ),
             );

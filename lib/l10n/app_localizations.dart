@@ -2456,6 +2456,18 @@ abstract class AppLocalizations {
   /// **'Account created successfully!'**
   String get authAccountCreatedSuccess;
 
+  /// No description provided for @authAccountCreatedPleaseLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Account created successfully! Please log in.'**
+  String get authAccountCreatedPleaseLogin;
+
+  /// No description provided for @authVerifyEmailSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Account created! We sent a verification link to {email}. Open it to activate your account before logging in.'**
+  String authVerifyEmailSent(String email);
+
   /// No description provided for @authCreateAccount.
   ///
   /// In en, this message translates to:

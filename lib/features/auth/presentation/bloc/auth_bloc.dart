@@ -121,12 +121,19 @@ class AuthUnauthenticated extends AuthState {
   const AuthUnauthenticated();
 }
 
+/// Account created but not signed in. When [requiresEmailVerification] is
+/// true the server sent a verification email to [email] and login is blocked
+/// until the link in it is opened.
 class AuthRegistrationSuccess extends AuthState {
-  final String message;
-  const AuthRegistrationSuccess({required this.message});
+  final String email;
+  final bool requiresEmailVerification;
+  const AuthRegistrationSuccess({
+    required this.email,
+    required this.requiresEmailVerification,
+  });
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [email, requiresEmailVerification];
 }
 
 class AuthForgotPasswordSuccess extends AuthState {
@@ -322,12 +329,18 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         deviceToken: deviceToken,
       );
 
-      debugPrint('✅ Registration successful — ${customer.displayName}');
+      debugPrint(
+        '✅ Registration successful — ${customer.displayName}, '
+        'verified: ${customer.isEmailVerified}',
+      );
 
-      // If the API returns a token, auto-login. `apiToken` is deliberately not
-      // a fallback — it is a legacy field and not a valid Bearer.
+      // Auto-login only when the API returns a token for an already-verified
+      // account. With email verification enabled the server withholds the
+      // token (and login fails) until the customer opens the emailed link.
+      // `apiToken` is deliberately not a fallback — it is a legacy field and
+      // not a valid Bearer.
       final token = customer.token ?? '';
-      if (token.isNotEmpty) {
+      if (token.isNotEmpty && customer.isEmailVerified) {
         await AuthStorage.saveToken(token);
         await AuthStorage.saveUserInfo(
           name: customer.displayName,
@@ -345,8 +358,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         );
       } else {
         emit(
-          const AuthRegistrationSuccess(
-            message: 'Account created successfully! Please login.',
+          AuthRegistrationSuccess(
+            email: customer.email.isNotEmpty ? customer.email : event.email,
+            requiresEmailVerification: !customer.isEmailVerified,
           ),
         );
       }

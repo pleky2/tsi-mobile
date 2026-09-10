@@ -14,6 +14,11 @@ const String channelCode = 'default';
 /// Default Bagisto channel ID used during app bootstrap.
 const int channelId = 1;
 
+/// Customer group assigned to new sign-ups (`createCustomerInput.customerGroupId`,
+/// a `String` in the schema). Bagisto seeds `1 = Guest`, `2 = General`,
+/// `3 = Wholesale`; `General` is the group for registered customers.
+const String defaultCustomerGroupId = '2';
+
 /// Company name
 const String companyName = 'Kawanshop TSI';
 

@@ -1276,6 +1276,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authAccountCreatedSuccess => 'Account created successfully!';
 
   @override
+  String get authAccountCreatedPleaseLogin =>
+      'Account created successfully! Please log in.';
+
+  @override
+  String authVerifyEmailSent(String email) {
+    return 'Account created! We sent a verification link to $email. Open it to activate your account before logging in.';
+  }
+
+  @override
   String get authCreateAccount => 'Create Account';
 
   @override

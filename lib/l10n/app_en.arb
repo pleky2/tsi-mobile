@@ -539,6 +539,15 @@
   "authNoAccountPrompt": "Don't have an account? ",
   "authSignUp": "Sign Up",
   "authAccountCreatedSuccess": "Account created successfully!",
+  "authAccountCreatedPleaseLogin": "Account created successfully! Please log in.",
+  "authVerifyEmailSent": "Account created! We sent a verification link to {email}. Open it to activate your account before logging in.",
+  "@authVerifyEmailSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
   "authCreateAccount": "Create Account",
   "authSignupGetStarted": "Sign up to get started",
   "authFirstNameHint": "First name",

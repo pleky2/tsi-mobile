@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
+import '../../../../core/constants/api_constants.dart';
 import '../../../../core/error/error_mapper.dart';
 import '../../../../core/graphql/auth_mutations.dart';
+import '../../../../core/graphql/graphql_client.dart';
 import '../../../../core/notifications/device_token_service.dart';
+import '../../domain/services/auth_storage.dart';
 import '../models/auth_models.dart';
 
 /// Repository for authentication API calls via GraphQL.
@@ -125,8 +128,20 @@ class AuthRepository {
   }
 
   /// Register a new customer.
-  /// Matches Bagisto API: firstName, lastName, email, password, confirmPassword
-  /// Automatically includes FCM device token in the request if available.
+  ///
+  /// Matches `createCustomerInput` as introspected from the Bagisto schema:
+  /// `firstName`, `lastName`, `email`, `password`, `confirmPassword`, plus the
+  /// non-null Booleans `status`/`isVerified`/`isSuspended`/
+  /// `subscribedToNewsLetter`, and the optional `String` ids
+  /// `customerGroupId` (sent as [defaultCustomerGroupId]) and `channelId`
+  /// (sent as [channelId]).
+  ///
+  /// `isVerified` is sent as `false` so the server treats the account as
+  /// unverified and sends its verification email (when "Email Verification"
+  /// is enabled in the store settings). The response then carries no `token`
+  /// and the customer must verify before logging in — see the returned
+  /// [Customer.isEmailVerified]. The input has no `deviceToken` field (unlike
+  /// login), so the FCM token only reaches the server via login.
   Future<Customer> register({
     required String firstName,
     required String lastName,
@@ -136,9 +151,6 @@ class AuthRepository {
     String? deviceToken,
   }) async {
     debugPrint('📝 AuthRepo.register — $firstName $lastName <$email>');
-
-    // Get device token if not provided
-    final token = deviceToken ?? await DeviceTokenService.getDeviceToken();
 
     final result = await client.mutate(
       MutationOptions(
@@ -150,11 +162,12 @@ class AuthRepository {
             'email': email,
             'password': password,
             'confirmPassword': confirmPassword,
-            'status': '1',
-            'isVerified': '1',
-            'isSuspended': '0',
+            'status': true,
+            'isVerified': false,
+            'isSuspended': false,
             'subscribedToNewsLetter': true,
-            if (token != null) 'deviceToken': token,
+            'customerGroupId': defaultCustomerGroupId,
+            'channelId': '$channelId',
           },
         },
         fetchPolicy: FetchPolicy.noCache,
@@ -179,11 +192,6 @@ class AuthRepository {
     debugPrint(
       '📝 AuthRepo.register — success: ${customer.displayName}, token: ${customer.token}',
     );
-    if (token != null) {
-      debugPrint(
-        '📝 AuthRepo.register — device token sent: ${token.substring(0, 20)}...',
-      );
-    }
     return customer;
   }
 
@@ -217,7 +225,10 @@ class AuthRepository {
     return message;
   }
 
-  /// Logout (requires authenticated client)
+  /// Logout — `createLogout` must carry the customer's Bearer token or the
+  /// server answers `success: false` ("Unauthenticated") and the Sanctum
+  /// token stays valid, so this builds its own authed client from
+  /// [AuthStorage] instead of using the app-level unauthenticated [client].
   /// Sends device token to API for cleanup.
   /// Clears device token from local storage after logout.
   Future<bool> logout() async {
@@ -225,7 +236,12 @@ class AuthRepository {
       // Get device token to send to API
       final token = await DeviceTokenService.getDeviceToken();
 
-      final result = await client.mutate(
+      final authToken = await AuthStorage.getToken();
+      final logoutClient = (authToken == null || authToken.isEmpty)
+          ? client
+          : GraphQLClientProvider.buildClient(token: authToken);
+
+      final result = await logoutClient.mutate(
         MutationOptions(
           document: gql(logoutMutation),
           variables: {

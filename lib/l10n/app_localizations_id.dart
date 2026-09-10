@@ -1272,7 +1272,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get authSignUp => 'Sign Up';
 
   @override
-  String get authAccountCreatedSuccess => 'Account created successfully!';
+  String get authAccountCreatedSuccess => 'Akun berhasil dibuat!';
+
+  @override
+  String get authAccountCreatedPleaseLogin =>
+      'Akun berhasil dibuat! Silakan masuk.';
+
+  @override
+  String authVerifyEmailSent(String email) {
+    return 'Akun berhasil dibuat! Kami telah mengirim tautan verifikasi ke $email. Buka tautan tersebut untuk mengaktifkan akun sebelum masuk.';
+  }
 
   @override
   String get authCreateAccount => 'Create Account';

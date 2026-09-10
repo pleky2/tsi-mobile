@@ -149,11 +149,23 @@ final Map<String, MockResolver> authResolvers = {
       throw StateError('Email already exists');
     }
 
-    final customer = _signIn(
-      email: email,
-      firstName: input['firstName']?.toString(),
-      lastName: input['lastName']?.toString(),
-    );
+    // Mirrors Bagisto with "Email Verification" enabled: an unverified
+    // sign-up (`isVerified: false`, the app default) gets a verification
+    // email and NO token — the customer is not signed in until they open the
+    // link. Only a pre-verified sign-up is logged in straight away.
+    final isVerified = input['isVerified'] as bool? ?? false;
+    final firstName = input['firstName']?.toString();
+    final lastName = input['lastName']?.toString();
+
+    final customer = isVerified
+        ? _signIn(email: email, firstName: firstName, lastName: lastName)
+        : MockCustomer(
+            id: _customerIdCounter++,
+            firstName: firstName ?? 'Demo',
+            lastName: lastName ?? 'Shopper',
+            email: email,
+            token: '',
+          );
 
     return {
       'createCustomer': {
@@ -164,15 +176,16 @@ final Map<String, MockResolver> authResolvers = {
           'name': customer.name,
           'email': customer.email,
           'phone': customer.phone,
-          'status': '1',
-          'apiToken': customer.apiToken,
-          'token': customer.token,
+          'status': input['status'] as bool? ?? true,
+          'apiToken': isVerified ? customer.apiToken : null,
+          'token': isVerified ? customer.token : null,
           'rememberToken': null,
-          'customerGroupId': '2',
+          'customerGroupId': input['customerGroupId']?.toString() ?? '2',
+          'channelId': input['channelId']?.toString() ?? '1',
           'subscribedToNewsLetter':
               input['subscribedToNewsLetter'] as bool? ?? true,
-          'isVerified': '1',
-          'isSuspended': '0',
+          'isVerified': isVerified,
+          'isSuspended': input['isSuspended'] as bool? ?? false,
         },
       },
     };

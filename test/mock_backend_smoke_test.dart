@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:bagisto_flutter/core/constants/api_constants.dart';
 import 'package:bagisto_flutter/core/graphql/graphql_client.dart';
 import 'package:bagisto_flutter/core/mock/mock_link.dart';
 import 'package:bagisto_flutter/core/mock/mock_store.dart';
@@ -249,6 +250,39 @@ void main() {
 
     await expectLater(
       auth.login(email: 'invalid@example.com', password: 'whatever'),
+      throwsA(isA<AuthException>()),
+    );
+  });
+
+  test('sign-up sends group/channel ids and returns an unverified customer',
+      () async {
+    MockStore.instance.resetSession();
+    final auth = AuthRepository(client: GraphQLClientProvider.client.value);
+
+    final customer = await auth.register(
+      firstName: 'Siti',
+      lastName: 'Rahma',
+      email: 'siti.rahma@example.com',
+      password: 'secret123',
+      confirmPassword: 'secret123',
+    );
+
+    expect(customer.email, 'siti.rahma@example.com');
+    expect(customer.customerGroupId, defaultCustomerGroupId);
+    expect(customer.channelId, '$channelId');
+    // Email verification pending: no token, not signed in.
+    expect(customer.isEmailVerified, isFalse);
+    expect(customer.token, isNull);
+    expect(MockStore.instance.customer, isNull);
+
+    await expectLater(
+      auth.register(
+        firstName: 'Taken',
+        lastName: 'Email',
+        email: 'taken@example.com',
+        password: 'secret123',
+        confirmPassword: 'secret123',
+      ),
       throwsA(isA<AuthException>()),
     );
   });

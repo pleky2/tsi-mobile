@@ -77,5 +77,15 @@
   "cartCancel": "Batal",
   "checkoutSelectBillingAddress": "Pilih Alamat Penagihan",
   "checkoutSelectShippingAddress": "Pilih Alamat Pengiriman",
-  "checkoutPhoneValue": "Telp: {phone}"
+  "checkoutPhoneValue": "Telp: {phone}",
+  "authAccountCreatedSuccess": "Akun berhasil dibuat!",
+  "authAccountCreatedPleaseLogin": "Akun berhasil dibuat! Silakan masuk.",
+  "authVerifyEmailSent": "Akun berhasil dibuat! Kami telah mengirim tautan verifikasi ke {email}. Buka tautan tersebut untuk mengaktifkan akun sebelum masuk.",
+  "@authVerifyEmailSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  }
 }

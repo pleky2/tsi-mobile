@@ -35,56 +35,65 @@ void main() {
     final documents = _parseGraphQLSources();
     final outputDir = Directory('api-contract')..createSync(recursive: true);
 
-    final domains = <String, ({String title, String description, Map<String, MockResolver> resolvers})>{
-      'store-config': (
-        title: 'Store configuration',
-        description:
-            'Channel bootstrap, supported locales and currencies, and the '
-            'country/state lists used by address forms.',
-        resolvers: storeConfigResolvers,
-      ),
-      'home': (
-        title: 'Homepage layout',
-        description:
-            'Theme customizations that define the homepage sections. '
-            '`options` is a JSON-encoded string on the translation node.',
-        resolvers: homeResolvers,
-      ),
-      'catalog': (
-        title: 'Catalog',
-        description:
-            'Categories, product listing/search/filtering, product detail for '
-            'every product type, related products, filter attributes and '
-            'booking slots.',
-        resolvers: catalogResolvers,
-      ),
-      'cart': (
-        title: 'Cart',
-        description:
-            'Guest cart tokens and every add-to-cart variant, plus quantity '
-            'updates, removal, coupons and guest→customer cart merge.',
-        resolvers: cartResolvers,
-      ),
-      'auth': (
-        title: 'Authentication',
-        description: 'Customer login, registration, password reset and logout.',
-        resolvers: authResolvers,
-      ),
-      'checkout': (
-        title: 'Checkout',
-        description:
-            'Checkout addresses, shipping rates, payment methods, coupons and '
-            'order placement.',
-        resolvers: checkoutResolvers,
-      ),
-      'account': (
-        title: 'Customer account',
-        description:
-            'Profile, address book, orders, invoices, shipments, wishlist, '
-            'compare list, reviews, downloadable products and CMS pages.',
-        resolvers: accountResolvers,
-      ),
-    };
+    final domains =
+        <
+          String,
+          ({
+            String title,
+            String description,
+            Map<String, MockResolver> resolvers,
+          })
+        >{
+          'store-config': (
+            title: 'Store configuration',
+            description:
+                'Channel bootstrap, supported locales and currencies, and the '
+                'country/state lists used by address forms.',
+            resolvers: storeConfigResolvers,
+          ),
+          'home': (
+            title: 'Homepage layout',
+            description:
+                'Theme customizations that define the homepage sections. '
+                '`options` is a JSON-encoded string on the translation node.',
+            resolvers: homeResolvers,
+          ),
+          'catalog': (
+            title: 'Catalog',
+            description:
+                'Categories, product listing/search/filtering, product detail for '
+                'every product type, related products, filter attributes and '
+                'booking slots.',
+            resolvers: catalogResolvers,
+          ),
+          'cart': (
+            title: 'Cart',
+            description:
+                'Guest cart tokens and every add-to-cart variant, plus quantity '
+                'updates, removal, coupons and guest→customer cart merge.',
+            resolvers: cartResolvers,
+          ),
+          'auth': (
+            title: 'Authentication',
+            description:
+                'Customer login, registration, password reset and logout.',
+            resolvers: authResolvers,
+          ),
+          'checkout': (
+            title: 'Checkout',
+            description:
+                'Checkout addresses, shipping rates, payment methods, coupons and '
+                'order placement.',
+            resolvers: checkoutResolvers,
+          ),
+          'account': (
+            title: 'Customer account',
+            description:
+                'Profile, address book, orders, invoices, shipments, wishlist, '
+                'compare list, reviews, downloadable products and CMS pages.',
+            resolvers: accountResolvers,
+          ),
+        };
 
     final index = <Map<String, dynamic>>[];
     var operationCount = 0;
@@ -120,10 +129,7 @@ void main() {
           'source': document?.source,
           'variables': document?.variables ?? const [],
           'usesFragments': document?.fragments ?? const [],
-          'request': {
-            'operationName': name,
-            'variables': variables,
-          },
+          'request': {'operationName': name, 'variables': variables},
           if (response != null) 'response': {'data': response},
           if (error != null) 'errorExample': {'message': error},
           if (document != null) 'document': document.text,
@@ -154,7 +160,9 @@ void main() {
       'fragments': _fragments,
     });
 
-    index.sort((a, b) => (a['operation'] as String).compareTo(b['operation'] as String));
+    index.sort(
+      (a, b) => (a['operation'] as String).compareTo(b['operation'] as String),
+    );
     _writeJson(File('${outputDir.path}/index.json'), {
       'name': 'tsi-mobile storefront API contract',
       'description':
@@ -165,7 +173,8 @@ void main() {
       'documentation': {
         'introduction':
             'https://api-docs.bagisto.com/api/graphql-api/introduction.html',
-        'identifiers': 'https://api-docs.bagisto.com/api/graphql-api/identifiers.html',
+        'identifiers':
+            'https://api-docs.bagisto.com/api/graphql-api/identifiers.html',
         'products':
             'https://api-docs.bagisto.com/api/graphql-api/shop/queries/get-products.html',
         'note':
@@ -176,13 +185,14 @@ void main() {
         'protocol': 'GraphQL over HTTP POST',
         'endpoint':
             'Shop API: /api/graphql (admin: /api/admin/graphql, playground: /api/graphiql). '
-                'Configured as bagistoEndpoint in lib/core/constants/api_constants.dart',
+            'Configured as bagistoEndpoint in lib/core/constants/api_constants.dart',
         'headers': {
           'Content-Type': 'application/json',
           'X-STOREFRONT-KEY': 'storefront key, sent on every request',
           'X-CHANNEL': 'channel code, e.g. "default"',
           'X-LOCALE': 'selected locale code, e.g. "en" (omitted until chosen)',
-          'X-CURRENCY': 'selected currency code, e.g. "USD" (omitted until chosen)',
+          'X-CURRENCY':
+              'selected currency code, e.g. "USD" (omitted until chosen)',
           'Authorization':
               'Bearer <token>. Guest requests carry the cart session token from '
               'createCartToken; signed-in requests carry the customer access token.',
@@ -285,8 +295,9 @@ void _seedState() {
     store.addToCart(product: product, quantity: 1);
   }
 
-  store.checkoutBillingAddress =
-      store.addresses.isNotEmpty ? store.addresses.first : null;
+  store.checkoutBillingAddress = store.addresses.isNotEmpty
+      ? store.addresses.first
+      : null;
   store.checkoutShippingAddress = store.checkoutBillingAddress;
 }
 
@@ -314,16 +325,16 @@ final Map<String, String> _fragments = {};
 Map<String, _Document> _parseGraphQLSources() {
   final documents = <String, _Document>{};
 
-  for (final file in Directory('lib/core/graphql')
-      .listSync()
-      .whereType<File>()
-      .where((f) => f.path.endsWith('.dart'))) {
+  for (final file in Directory(
+    'lib/core/graphql',
+  ).listSync().whereType<File>().where((f) => f.path.endsWith('.dart'))) {
     // Dart escapes interpolation in non-raw strings; restore plain GraphQL.
     final source = file.readAsStringSync().replaceAll(r'\$', r'$');
     final relative = file.path.replaceAll('\\', '/');
 
-    for (final match in RegExp(r'\bfragment\s+([A-Za-z_][A-Za-z0-9_]*)\s+on\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{')
-        .allMatches(source)) {
+    for (final match in RegExp(
+      r'\bfragment\s+([A-Za-z_][A-Za-z0-9_]*)\s+on\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{',
+    ).allMatches(source)) {
       final body = _matchBraces(source, match.end - 1);
       if (body != null) {
         _fragments[match.group(1)!] = _dedent(
@@ -332,8 +343,9 @@ Map<String, _Document> _parseGraphQLSources() {
       }
     }
 
-    for (final match in RegExp(r'\b(query|mutation)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(\([^)]*\))?\s*\{')
-        .allMatches(source)) {
+    for (final match in RegExp(
+      r'\b(query|mutation)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(\([^)]*\))?\s*\{',
+    ).allMatches(source)) {
       final type = match.group(1)!;
       final name = match.group(2)!;
       final signature = match.group(3) ?? '';
@@ -346,12 +358,9 @@ Map<String, _Document> _parseGraphQLSources() {
         type: type,
         text: text,
         variables: _parseVariables(signature),
-        fragments: RegExp(r'\.\.\.\s*([A-Za-z_][A-Za-z0-9_]*)')
-            .allMatches(text)
-            .map((m) => m.group(1)!)
-            .toSet()
-            .toList()
-          ..sort(),
+        fragments: RegExp(
+          r'\.\.\.\s*([A-Za-z_][A-Za-z0-9_]*)',
+        ).allMatches(text).map((m) => m.group(1)!).toSet().toList()..sort(),
         source: relative,
       );
     }
@@ -385,11 +394,7 @@ List<Map<String, dynamic>> _parseVariables(String signature) {
           final pieces = part.trim().split(':');
           final name = pieces.first.trim().replaceFirst(r'$', '');
           final type = pieces.length > 1 ? pieces[1].trim() : 'Unknown';
-          return {
-            'name': name,
-            'type': type,
-            'required': type.endsWith('!'),
-          };
+          return {'name': name, 'type': type, 'required': type.endsWith('!')};
         }(),
   ];
 }
@@ -407,13 +412,18 @@ String _dedent(String text) {
       .skip(1)
       .where((line) => line.trim().isNotEmpty)
       .map((line) => line.length - line.trimLeft().length);
-  final minIndent = indents.isEmpty ? 0 : indents.reduce((a, b) => a < b ? a : b);
+  final minIndent = indents.isEmpty
+      ? 0
+      : indents.reduce((a, b) => a < b ? a : b);
 
   return [
     lines.first.trim(),
-    ...lines.skip(1).map(
-          (line) =>
-              line.length >= minIndent ? line.substring(minIndent) : line.trim(),
+    ...lines
+        .skip(1)
+        .map(
+          (line) => line.length >= minIndent
+              ? line.substring(minIndent)
+              : line.trim(),
         ),
   ].join('\n').trimRight();
 }
@@ -508,10 +518,14 @@ const Map<String, Map<String, dynamic>> _exampleVariables = {
       'email': 'new.shopper@example.com',
       'password': 'ExamplePass123!',
       'confirmPassword': 'ExamplePass123!',
-      'status': '1',
-      'isVerified': '1',
-      'isSuspended': '0',
+      'status': true,
+      // Unverified on purpose: the server emails a verification link and
+      // withholds `token` until it is opened.
+      'isVerified': false,
+      'isSuspended': false,
       'subscribedToNewsLetter': true,
+      'customerGroupId': '2',
+      'channelId': '1',
     },
   },
   'customerSocialLogin': {

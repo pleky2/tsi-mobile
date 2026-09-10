@@ -1283,6 +1283,15 @@ class AppLocalizationsTr extends AppLocalizations {
   String get authAccountCreatedSuccess => 'Hesap başarıyla oluşturuldu!';
 
   @override
+  String get authAccountCreatedPleaseLogin =>
+      'Account created successfully! Please log in.';
+
+  @override
+  String authVerifyEmailSent(String email) {
+    return 'Account created! We sent a verification link to $email. Open it to activate your account before logging in.';
+  }
+
+  @override
   String get authCreateAccount => 'Hesap Oluştur';
 
   @override

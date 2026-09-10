@@ -27,6 +27,7 @@ const String registerMutation = r'''
         status
         apiToken
         customerGroupId
+        channelId
         subscribedToNewsLetter
         isVerified
         isSuspended
