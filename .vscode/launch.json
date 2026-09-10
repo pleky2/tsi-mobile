@@ -1,26 +1,41 @@
 {
-    // Use IntelliSense to learn about possible attributes.
-    // Hover to view descriptions of existing attributes.
-    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    // Uses the FVM-pinned Flutter SDK via "dart.flutterSdkPath" in settings.json.
     "version": "0.2.0",
     "configurations": [
-        
         {
-            "name": "tsi-mobile",
+            "name": "tsi-mobile (mock backend)",
             "request": "launch",
-            "type": "dart"
+            "type": "dart",
+            "program": "lib/main.dart"
+        },
+        {
+            "name": "tsi-mobile (real backend)",
+            "request": "launch",
+            "type": "dart",
+            "program": "lib/main.dart",
+            "args": [
+                "--dart-define=USE_MOCK=false"
+            ]
         },
         {
             "name": "tsi-mobile (profile mode)",
             "request": "launch",
             "type": "dart",
+            "program": "lib/main.dart",
             "flutterMode": "profile"
         },
         {
             "name": "tsi-mobile (release mode)",
             "request": "launch",
             "type": "dart",
+            "program": "lib/main.dart",
             "flutterMode": "release"
+        },
+        {
+            "name": "tsi-mobile (driver entrypoint)",
+            "request": "launch",
+            "type": "dart",
+            "program": "lib/driver_main.dart"
         }
     ]
 }
